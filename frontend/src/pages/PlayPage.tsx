@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
+import type { DrawShape } from 'chessground/draw'
 import type { Key } from 'chessground/types'
 import { ChessBoard, type PendingPromotion } from '../components/ChessBoard'
 import { EngineDownloadDialog } from '../components/EngineDownloadDialog'
+import { EvalBar } from '../components/EvalBar'
 import {
   AlertCircleIcon,
   CheckIcon,
@@ -11,12 +13,14 @@ import {
   CopyIcon,
   DownloadIcon,
   FlagIcon,
+  LightbulbIcon,
   PlayIcon,
   RefreshCwIcon,
   RotateCcwIcon,
 } from '../components/Icons'
 import { OPENINGS } from '../data/openings'
 import type { PlayerColor } from '../data/openings/types'
+import type { EngineEval } from '../engine/evalTypes'
 import {
   downloadAndCacheNeuralModel,
   isNeuralModelCached,
@@ -52,6 +56,15 @@ import {
   type CapturablePiece,
   type PromotionPiece,
 } from '../services/chessHelpers'
+import {
+  classifyReviewedMove,
+  evaluateTerminalPosition,
+  MOVE_CLASSIFICATION_META,
+  MOVE_CLASSIFICATION_ORDER,
+  summarizePlayerReview,
+  uciToSan,
+  type ReviewedPly,
+} from '../services/gameReview'
 import type { UserProgress } from '../services/progressService'
 import { classifyMoveSound, playChessSound, preloadSounds } from '../services/soundService'
 
@@ -81,6 +94,13 @@ function getUciLegalMoves(chess: Chess): string[] {
   return chess
     .moves({ verbose: true })
     .map((m) => `${m.from}${m.to}${m.promotion ?? ''}`)
+}
+
+function uciToBoardShapes(uci: string | null | undefined, brush: string): DrawShape[] {
+  if (!uci || uci.length < 4) {
+    return []
+  }
+  return [{ orig: uci.slice(0, 2) as Key, dest: uci.slice(2, 4) as Key, brush }]
 }
 
 function CapturedPiecesStrip({
@@ -145,8 +165,28 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
   const [boardSyncNonce, setBoardSyncNonce] = useState<number>(0)
   const [copiedPgn, setCopiedPgn] = useState<boolean>(false)
 
+  const [liveEval, setLiveEval] = useState<EngineEval | null>(null)
+  const [evalLoading, setEvalLoading] = useState<boolean>(false)
+  const [hintState, setHintState] = useState<{
+    fen: string
+    uci: string
+    san: string | null
+  } | null>(null)
+  const [hintLoading, setHintLoading] = useState<boolean>(false)
+
+  const [reviewStatus, setReviewStatus] = useState<'idle' | 'running' | 'done' | 'error'>('idle')
+  const [reviewProgress, setReviewProgress] = useState<{ done: number; total: number }>({
+    done: 0,
+    total: 0,
+  })
+  const [reviewPlies, setReviewPlies] = useState<ReviewedPly[]>([])
+  const [reviewInitialEval, setReviewInitialEval] = useState<EngineEval | null>(null)
+  const [reviewError, setReviewError] = useState<string | null>(null)
+
   const chessRef = useRef<Chess>(new Chess())
   const gameIdRef = useRef<number>(0)
+  const evalTokenRef = useRef<number>(0)
+  const reviewRunIdRef = useRef<number>(0)
   const stockfishRef = useRef<StockfishClient | null>(null)
   const neuralRef = useRef<NeuralEngineClient | null>(null)
   const copyTimerRef = useRef<number | null>(null)
@@ -201,6 +241,8 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
 
   useEffect(() => {
     return () => {
+      evalTokenRef.current += 1
+      reviewRunIdRef.current += 1
       clearEngineDelay()
       stockfishRef.current?.dispose()
       stockfishRef.current = null
@@ -247,9 +289,65 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     setViewPly(null)
   }, [])
 
+  const evaluateCurrentPosition = useCallback(
+    async (expectedGameId: number, expectedPly: number) => {
+      const token = ++evalTokenRef.current
+      const snapshot = engineConfigRef.current
+      const targetChess = chessRef.current
+      const terminal = evaluateTerminalPosition(targetChess)
+      if (terminal) {
+        setLiveEval(terminal)
+        setEvalLoading(false)
+        return
+      }
+
+      const targetFen = targetChess.fen()
+      const fenHistory = buildFenHistory(targetChess.history())
+      const legalMoves = getUciLegalMoves(targetChess)
+      const isBlack = targetChess.turn() === 'b'
+      setEvalLoading(true)
+
+      try {
+        const evaluated =
+          snapshot.engineId === 'stockfish'
+            ? await getOrCreateStockfish().evaluatePosition(targetFen, {
+                depth: 10,
+                movetime: 140,
+              })
+            : await getOrCreateNeural().evaluatePosition(
+                snapshot.activeNeuralModel,
+                fenHistory,
+                legalMoves,
+                isBlack,
+                0,
+              )
+
+        if (
+          evalTokenRef.current !== token ||
+          gameIdRef.current !== expectedGameId ||
+          chessRef.current.history().length !== expectedPly
+        ) {
+          return
+        }
+        if (evaluated) {
+          setLiveEval(evaluated)
+        }
+      } catch {
+        // Ignore silent background evaluation cancellation errors
+      } finally {
+        if (evalTokenRef.current === token) {
+          setEvalLoading(false)
+        }
+      }
+    },
+    [],
+  )
+
   const requestEngineMove = useCallback(
     async (expectedGameId: number, expectedPly: number, currentFen: string) => {
       clearEngineDelay()
+      evalTokenRef.current += 1
+      setEvalLoading(false)
       setEngineError(null)
       setEngineThinking(true)
       const startedAt = performance.now()
@@ -257,21 +355,26 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
 
       try {
         let uci: string | null = null
+        let preMoveEval: EngineEval | null = null
 
         if (snapshot.engineId === 'stockfish') {
           const client = getOrCreateStockfish()
-          uci = await client.getBestMove(currentFen, snapshot.rating)
+          const res = await client.getBestMoveWithEval(currentFen, snapshot.rating)
+          uci = res.move
+          preMoveEval = res.eval
         } else {
           const neural = getOrCreateNeural()
           const fenHistory = buildFenHistory(chessRef.current.history())
           const legalMoves = getUciLegalMoves(chessRef.current)
           const isBlack = chessRef.current.turn() === 'b'
-          uci = await neural.getBestMove(
+          const res = await neural.getBestMoveWithEval(
             snapshot.activeNeuralModel,
             fenHistory,
             legalMoves,
             isBlack,
           )
+          uci = res.move
+          preMoveEval = res.eval
         }
 
         if (
@@ -317,6 +420,16 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         )
         syncFromChess([applied.from, applied.to])
         setEngineThinking(false)
+
+        const terminal = evaluateTerminalPosition(chessRef.current)
+        if (terminal) {
+          setLiveEval(terminal)
+        } else {
+          if (preMoveEval) {
+            setLiveEval({ ...preMoveEval, bestMove: null })
+          }
+          void evaluateCurrentPosition(expectedGameId, chessRef.current.history().length)
+        }
       } catch (err) {
         if (gameIdRef.current !== expectedGameId) {
           return
@@ -327,14 +440,25 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         )
       }
     },
-    [clearEngineDelay, syncFromChess],
+    [clearEngineDelay, evaluateCurrentPosition, syncFromChess],
   )
 
   const startNewGame = useCallback(async () => {
     preloadSounds()
     clearEngineDelay()
+    evalTokenRef.current += 1
+    reviewRunIdRef.current += 1
     setEngineError(null)
     setEngineThinking(false)
+    setEvalLoading(false)
+    setHintState(null)
+    setHintLoading(false)
+    setReviewStatus('idle')
+    setReviewProgress({ done: 0, total: 0 })
+    setReviewPlies([])
+    setReviewInitialEval(null)
+    setReviewError(null)
+    setLiveEval({ scoreCp: 0, mateIn: null, whiteWinProb: 0.5, bestMove: null })
     setPendingPromotion(null)
     setResignedBy(null)
     setCopiedPgn(false)
@@ -374,10 +498,14 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     }
 
     const status = getGameStatus(chess, null)
-    if (!status.isOver && initialTurn !== resolvedColor) {
-      void requestEngineMove(nextId, chess.history().length, chess.fen())
+    if (!status.isOver) {
+      if (initialTurn !== resolvedColor) {
+        void requestEngineMove(nextId, chess.history().length, chess.fen())
+      } else if (basePly > 0) {
+        void evaluateCurrentPosition(nextId, basePly)
+      }
     }
-  }, [clearEngineDelay, colorChoice, openingChoice, requestEngineMove, syncFromChess])
+  }, [clearEngineDelay, colorChoice, evaluateCurrentPosition, openingChoice, requestEngineMove, syncFromChess])
 
   function handleStartClick() {
     if (!isCached) {
@@ -403,6 +531,10 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
       if (!move) {
         return
       }
+      evalTokenRef.current += 1
+      setEvalLoading(false)
+      setHintState(null)
+      setHintLoading(false)
       setPendingPromotion(null)
       if (chess.isCheckmate()) {
         playChessSound('victory')
@@ -419,6 +551,11 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         const currentId = gameIdRef.current
         const nextPly = chess.history().length
         void requestEngineMove(currentId, nextPly, chess.fen())
+      } else {
+        const terminal = evaluateTerminalPosition(chess)
+        if (terminal) {
+          setLiveEval(terminal)
+        }
       }
     } catch {
       setPendingPromotion(null)
@@ -452,11 +589,19 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     }
 
     gameIdRef.current += 1
+    evalTokenRef.current += 1
+    reviewRunIdRef.current += 1
     clearEngineDelay()
     stockfishRef.current?.stopSearch()
     neuralRef.current?.stopSearch()
     setPendingPromotion(null)
     setEngineError(null)
+    setHintState(null)
+    setHintLoading(false)
+    setEvalLoading(false)
+    setReviewStatus('idle')
+    setReviewPlies([])
+    setReviewInitialEval(null)
 
     if (engineThinking) {
       setEngineThinking(false)
@@ -472,6 +617,11 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     const hist = chess.history({ verbose: true })
     const prev = hist[hist.length - 1]
     syncFromChess(prev ? [prev.from as Key, prev.to as Key] : undefined)
+    if (chess.history().length === 0) {
+      setLiveEval({ scoreCp: 0, mateIn: null, whiteWinProb: 0.5, bestMove: null })
+    } else {
+      void evaluateCurrentPosition(gameIdRef.current, chess.history().length)
+    }
   }
 
   function handleResign() {
@@ -479,11 +629,212 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
       return
     }
     gameIdRef.current += 1
+    evalTokenRef.current += 1
     clearEngineDelay()
     stockfishRef.current?.stopSearch()
     neuralRef.current?.stopSearch()
     setEngineThinking(false)
+    setEvalLoading(false)
+    setHintState(null)
+    setHintLoading(false)
     setResignedBy(playerColor)
+  }
+
+  async function handleHintClick() {
+    if (!canMoveNow || hintLoading) {
+      return
+    }
+    const targetChess = chessRef.current
+    const targetFen = targetChess.fen()
+
+    if (hintState && hintState.fen === targetFen) {
+      setHintState(null)
+      return
+    }
+
+    const existingBest = liveEval?.bestMove
+    const existingSan = existingBest ? uciToSan(targetFen, existingBest) : null
+    if (existingBest && existingSan) {
+      setHintState({ fen: targetFen, uci: existingBest, san: existingSan })
+      return
+    }
+
+    const currentGameId = gameIdRef.current
+    const currentPly = targetChess.history().length
+    const snapshot = engineConfigRef.current
+    const fenHistory = buildFenHistory(targetChess.history())
+    const legalMoves = getUciLegalMoves(targetChess)
+    const isBlack = targetChess.turn() === 'b'
+
+    setHintLoading(true)
+    setEvalLoading(true)
+    try {
+      const evaluated =
+        snapshot.engineId === 'stockfish'
+          ? await getOrCreateStockfish().evaluatePosition(targetFen, {
+              depth: 10,
+              movetime: 180,
+            })
+          : await getOrCreateNeural().evaluatePosition(
+              snapshot.activeNeuralModel,
+              fenHistory,
+              legalMoves,
+              isBlack,
+              0,
+            )
+
+      if (
+        gameIdRef.current !== currentGameId ||
+        chessRef.current.history().length !== currentPly
+      ) {
+        return
+      }
+      if (evaluated) {
+        setLiveEval(evaluated)
+        if (evaluated.bestMove) {
+          setHintState({
+            fen: targetFen,
+            uci: evaluated.bestMove,
+            san: uciToSan(targetFen, evaluated.bestMove),
+          })
+        }
+      }
+    } catch (err) {
+      setEngineError(err instanceof Error ? err.message : 'Erro ao calcular dica.')
+    } finally {
+      setHintLoading(false)
+      setEvalLoading(false)
+    }
+  }
+
+  async function handleStartReview() {
+    if (!gameStarted || !gameStatus.isOver || history.length === 0 || reviewStatus === 'running') {
+      return
+    }
+
+    const runId = ++reviewRunIdRef.current
+    evalTokenRef.current += 1
+    setEvalLoading(false)
+    setHintState(null)
+    setReviewStatus('running')
+    setReviewError(null)
+    setReviewPlies([])
+    setReviewInitialEval(null)
+
+    stockfishRef.current?.stopSearch()
+    neuralRef.current?.stopSearch()
+
+    const replay = new Chess()
+    const fens: string[] = [replay.fen()]
+    const fenHistories: string[][] = [[replay.fen()]]
+    const legalMovesList: string[][] = [getUciLegalMoves(replay)]
+    const isBlacks: boolean[] = [replay.turn() === 'b']
+    const terminalEvals: (EngineEval | null)[] = [evaluateTerminalPosition(replay)]
+
+    const ucis: string[] = []
+    const sans: string[] = []
+    const movers: PlayerColor[] = []
+    const isCheckmates: boolean[] = []
+
+    for (const san of history) {
+      const mover: PlayerColor = replay.turn() === 'w' ? 'white' : 'black'
+      const move = replay.move(san)
+      ucis.push(`${move.from}${move.to}${move.promotion ?? ''}`)
+      sans.push(move.san)
+      movers.push(mover)
+      isCheckmates.push(replay.isCheckmate())
+      const nextFen = replay.fen()
+      fens.push(nextFen)
+      fenHistories.push([...fenHistories[fenHistories.length - 1], nextFen])
+      legalMovesList.push(getUciLegalMoves(replay))
+      isBlacks.push(replay.turn() === 'b')
+      terminalEvals.push(evaluateTerminalPosition(replay))
+    }
+
+    const totalPositions = fens.length
+    setReviewProgress({ done: 0, total: totalPositions })
+
+    const snapshot = engineConfigRef.current
+    const evals: EngineEval[] = []
+
+    try {
+      for (let i = 0; i < totalPositions; i += 1) {
+        if (reviewRunIdRef.current !== runId) {
+          return
+        }
+        const term = terminalEvals[i]
+        let posEval: EngineEval | null = term
+        if (!posEval) {
+          posEval =
+            snapshot.engineId === 'stockfish'
+              ? await getOrCreateStockfish().evaluatePosition(fens[i], {
+                  depth: 10,
+                  movetime: 90,
+                })
+              : await getOrCreateNeural().evaluatePosition(
+                  snapshot.activeNeuralModel,
+                  fenHistories[i],
+                  legalMovesList[i],
+                  isBlacks[i],
+                  0,
+                )
+        }
+        if (reviewRunIdRef.current !== runId) {
+          return
+        }
+        evals.push(
+          posEval ?? {
+            scoreCp: 0,
+            mateIn: null,
+            whiteWinProb: 0.5,
+            bestMove: null,
+          },
+        )
+        setReviewProgress({ done: i + 1, total: totalPositions })
+      }
+
+      const reviewed: ReviewedPly[] = []
+      for (let i = 0; i < ucis.length; i += 1) {
+        const evalBefore = evals[i]
+        const evalAfter = evals[i + 1]
+        const bestMoveUci = evalBefore.bestMove
+        const bestMoveSan = uciToSan(fens[i], bestMoveUci)
+        const result = classifyReviewedMove({
+          playedUci: ucis[i],
+          bestMoveUci,
+          evalBefore,
+          evalAfter,
+          mover: movers[i],
+          isCheckmate: isCheckmates[i],
+        })
+        reviewed.push({
+          ply: i + 1,
+          san: sans[i],
+          uci: ucis[i],
+          mover: movers[i],
+          classification: result.classification,
+          label: result.label,
+          cpLoss: result.cpLoss,
+          evalBefore,
+          evalAfter,
+          bestMoveUci,
+          bestMoveSan,
+        })
+      }
+
+      if (reviewRunIdRef.current !== runId) {
+        return
+      }
+      setReviewInitialEval(evals[0] ?? null)
+      setReviewPlies(reviewed)
+      setReviewStatus('done')
+    } catch (err) {
+      if (reviewRunIdRef.current !== runId) {
+        return
+      }
+      setReviewStatus('error')
+      setReviewError(err instanceof Error ? err.message : 'Não foi possível avaliar a partida.')
+    }
   }
 
   const liveChess = useMemo(() => {
@@ -512,14 +863,15 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
   const displayedLastMove = isViewingHistory ? displayedPosition.lastMove : lastMove
   const isCheck = displayedPosition.chess.inCheck()
   const gameStatus = getGameStatus(liveChess, resignedBy)
+  const isGameOver = gameStatus.isOver
 
   const currentTurn: PlayerColor = displayedPosition.chess.turn() === 'w' ? 'white' : 'black'
   const legalDests = useMemo(
     () =>
-      gameStarted && !gameStatus.isOver && !engineThinking && !isViewingHistory
+      gameStarted && !isGameOver && !engineThinking && !isViewingHistory
         ? getLegalDests(liveChess)
         : new Map(),
-    [liveChess, gameStarted, gameStatus.isOver, engineThinking, isViewingHistory],
+    [liveChess, gameStarted, isGameOver, engineThinking, isViewingHistory],
   )
 
   const movePairs = useMemo(() => formatMovePairs(history), [history])
@@ -627,6 +979,45 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     !isViewingHistory &&
     currentTurn === playerColor
 
+  const reviewByPly = useMemo(() => {
+    const map = new Map<number, ReviewedPly>()
+    for (const item of reviewPlies) {
+      map.set(item.ply, item)
+    }
+    return map
+  }, [reviewPlies])
+
+  const reviewSummary = useMemo(
+    () => (reviewStatus === 'done' ? summarizePlayerReview(reviewPlies, playerColor) : null),
+    [reviewStatus, reviewPlies, playerColor],
+  )
+
+  const selectedReviewedPly =
+    reviewStatus === 'done' && displayedPly > 0 ? reviewByPly.get(displayedPly) ?? null : null
+
+  const displayedEval: EngineEval | null = useMemo(() => {
+    if (reviewStatus === 'done') {
+      if (displayedPly === 0) {
+        return reviewInitialEval
+      }
+      return reviewByPly.get(displayedPly)?.evalAfter ?? liveEval
+    }
+    return liveEval
+  }, [reviewStatus, displayedPly, reviewInitialEval, reviewByPly, liveEval])
+
+  const boardShapes = useMemo<DrawShape[]>(() => {
+    if (reviewStatus === 'done') {
+      if (!displayedPosition.chess.isGameOver() && displayedEval?.bestMove) {
+        return uciToBoardShapes(displayedEval.bestMove, 'demo')
+      }
+      return []
+    }
+    if (hintState && hintState.fen === fen && !isViewingHistory && !isGameOver) {
+      return uciToBoardShapes(hintState.uci, 'hint')
+    }
+    return []
+  }, [reviewStatus, displayedPosition.chess, displayedEval, hintState, fen, isViewingHistory, isGameOver])
+
   const opponentCapturedPieces =
     opponentColor === 'white'
       ? capturedMaterial.capturedByWhite
@@ -694,28 +1085,36 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
           </span>
         </div>
 
-        <ChessBoard
-          fen={fen}
-          orientation={playerColor}
-          turnColor={currentTurn}
-          dests={legalDests}
-          movableColor={canMoveNow ? playerColor : undefined}
-          lastMove={displayedLastMove}
-          check={isCheck ? currentTurn : false}
-          viewOnly={!canMoveNow}
-          syncNonce={boardSyncNonce}
-          onMove={handleBoardMove}
-          pendingPromotion={pendingPromotion}
-          onSelectPromotion={(piece) => {
-            if (pendingPromotion) {
-              commitPlayerMove(pendingPromotion.from, pendingPromotion.to, piece)
-            }
-          }}
-          onCancelPromotion={() => {
-            setPendingPromotion(null)
-            setBoardSyncNonce((n) => n + 1)
-          }}
-        />
+        <div className="board-with-eval">
+          <EvalBar
+            evalData={gameStarted ? displayedEval : null}
+            orientation={playerColor}
+            loading={evalLoading && !isViewingHistory && reviewStatus !== 'done'}
+          />
+          <ChessBoard
+            fen={fen}
+            orientation={playerColor}
+            turnColor={currentTurn}
+            dests={legalDests}
+            movableColor={canMoveNow ? playerColor : undefined}
+            lastMove={displayedLastMove}
+            check={isCheck ? currentTurn : false}
+            drawableShapes={boardShapes}
+            viewOnly={!canMoveNow}
+            syncNonce={boardSyncNonce}
+            onMove={handleBoardMove}
+            pendingPromotion={pendingPromotion}
+            onSelectPromotion={(piece) => {
+              if (pendingPromotion) {
+                commitPlayerMove(pendingPromotion.from, pendingPromotion.to, piece)
+              }
+            }}
+            onCancelPromotion={() => {
+              setPendingPromotion(null)
+              setBoardSyncNonce((n) => n + 1)
+            }}
+          />
+        </div>
 
         <div className="player-bar">
           <div className="player-meta">
@@ -778,11 +1177,54 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         )}
 
         {gameStarted && gameStatus.isOver && (
-          <div className="notice notice-success" role="status">
+          <div className="notice notice-success notice-review" role="status">
             <CheckIcon className="notice-icon" />
-            <div>
-              <strong>Fim de partida ({gameStatus.resultTag})</strong>
-              <div>{gameStatus.reasonLabel}</div>
+            <div className="notice-body">
+              <div>
+                <strong>Fim de partida ({gameStatus.resultTag})</strong>
+                <div>{gameStatus.reasonLabel}</div>
+              </div>
+              {history.length > 0 && reviewStatus !== 'done' && (
+                <div className="review-cta">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={reviewStatus === 'running'}
+                    onClick={() => void handleStartReview()}
+                  >
+                    {reviewStatus === 'running'
+                      ? `Avaliando lance ${reviewProgress.done}/${reviewProgress.total}…`
+                      : 'Avaliar partida'}
+                  </button>
+                  {reviewStatus === 'running' && reviewProgress.total > 0 && (
+                    <div className="progress-track" aria-hidden="true">
+                      <div
+                        className="progress-fill"
+                        style={{
+                          width: `${Math.round((reviewProgress.done / reviewProgress.total) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  )}
+                  {reviewStatus === 'error' && reviewError && (
+                    <span className="muted-text">{reviewError}</span>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {reviewSummary && (
+          <div className="panel review-panel" aria-label="Resumo da avaliação da partida">
+            <h2 className="panel-heading">Avaliação da partida</h2>
+            <div className="review-summary-grid">
+              {MOVE_CLASSIFICATION_ORDER.map((cls) => (
+                <div key={cls} className={`review-pill review-pill--${cls}`}>
+                  <span className="review-pill-label">{MOVE_CLASSIFICATION_META[cls].label}</span>
+                  <span className="review-pill-count mono">{reviewSummary.counts[cls]}</span>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -1016,6 +1458,34 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
             </div>
           </div>
 
+          {hintState && hintState.fen === fen && !isViewingHistory && !gameStatus.isOver && (
+            <div className="notice notice-hint" role="status">
+              <LightbulbIcon className="notice-icon" />
+              <span>
+                Melhor lance sugerido:{' '}
+                <strong className="mono">{hintState.san ?? hintState.uci}</strong>
+              </span>
+            </div>
+          )}
+
+          {selectedReviewedPly && (
+            <div
+              className={`review-move-banner review-move-banner--${selectedReviewedPly.classification}`}
+              role="status"
+            >
+              <div className="review-move-main">
+                <strong className="mono">{selectedReviewedPly.san}</strong>
+                <span>— {selectedReviewedPly.label}</span>
+              </div>
+              {selectedReviewedPly.classification !== 'best' &&
+                selectedReviewedPly.bestMoveSan && (
+                  <span className="review-best-hint">
+                    Melhor lance: <strong className="mono">{selectedReviewedPly.bestMoveSan}</strong>
+                  </span>
+                )}
+            </div>
+          )}
+
           <div ref={movesBoxRef} className="moves-box" aria-label="Lista de lances">
             {movePairs.length === 0 ? (
               <p className="muted-text">Nenhum lance jogado ainda.</p>
@@ -1024,6 +1494,8 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
                 {movePairs.map((pair) => {
                   const whitePly = pair.moveNumber * 2 - 1
                   const blackPly = pair.moveNumber * 2
+                  const whiteReview = reviewByPly.get(whitePly)
+                  const blackReview = reviewByPly.get(blackPly)
                   return (
                     <div key={pair.moveNumber} style={{ display: 'contents' }}>
                       <span className="move-num">{pair.moveNumber}.</span>
@@ -1034,7 +1506,15 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
                           setViewPly(whitePly >= history.length ? null : whitePly)
                         }
                       >
-                        {pair.white}
+                        <span>{pair.white}</span>
+                        {whiteReview && (
+                          <span
+                            className={`review-tag review-tag--${whiteReview.classification}`}
+                            title={whiteReview.label}
+                          >
+                            {MOVE_CLASSIFICATION_META[whiteReview.classification].shortTag}
+                          </span>
+                        )}
                       </button>
                       {pair.black ? (
                         <button
@@ -1044,7 +1524,15 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
                             setViewPly(blackPly >= history.length ? null : blackPly)
                           }
                         >
-                          {pair.black}
+                          <span>{pair.black}</span>
+                          {blackReview && (
+                            <span
+                              className={`review-tag review-tag--${blackReview.classification}`}
+                              title={blackReview.label}
+                            >
+                              {MOVE_CLASSIFICATION_META[blackReview.classification].shortTag}
+                            </span>
+                          )}
                         </button>
                       ) : (
                         <span />
@@ -1057,6 +1545,17 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
           </div>
 
           <div className="btn-row">
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-pressed={Boolean(hintState && hintState.fen === fen)}
+              disabled={!canMoveNow || hintLoading}
+              onClick={() => void handleHintClick()}
+              title="Mostrar melhor lance da engine"
+            >
+              <LightbulbIcon size={15} />
+              {hintLoading ? 'Calculando…' : 'Dica'}
+            </button>
             <button
               type="button"
               className="btn btn-sm"

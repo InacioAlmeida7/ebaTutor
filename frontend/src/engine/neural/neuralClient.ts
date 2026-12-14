@@ -1,5 +1,14 @@
+import type { EngineEval } from '../evalTypes'
 import { loadCachedNeuralModelBuffer } from './modelCache'
 import type { NeuralModelSpec } from './models'
+
+interface NeuralWorkerResult {
+  type: 'result'
+  move: string
+  confidence: number
+  scoreCp: number
+  whiteWinProb: number
+}
 
 interface PendingRequest {
   resolve: (value: unknown) => void
@@ -30,7 +39,7 @@ export class NeuralEngineClient {
     worker.onmessage = (
       event: MessageEvent<
         | { type: 'ready'; requestId: number; modelId: string }
-        | { type: 'result'; requestId: number; move: string; confidence: number }
+        | (NeuralWorkerResult & { requestId: number })
         | { type: 'error'; requestId: number; message: string }
       >,
     ) => {
@@ -119,13 +128,23 @@ export class NeuralEngineClient {
     legalMoves: string[],
     isBlack: boolean,
   ): Promise<string | null> {
+    const res = await this.getBestMoveWithEval(model, fenHistory, legalMoves, isBlack)
+    return res.move
+  }
+
+  async getBestMoveWithEval(
+    model: NeuralModelSpec,
+    fenHistory: string[],
+    legalMoves: string[],
+    isBlack: boolean,
+  ): Promise<{ move: string | null; eval: EngineEval | null }> {
     const token = ++this.searchToken
     await this.ensureModel(model)
     if (this.disposed || token !== this.searchToken) {
-      return null
+      return { move: null, eval: null }
     }
 
-    const res = await this.sendRequest<{ type: 'result'; move: string; confidence: number }>({
+    const res = await this.sendRequest<NeuralWorkerResult>({
       type: 'predict',
       fenHistory,
       legalMoves,
@@ -134,9 +153,49 @@ export class NeuralEngineClient {
     })
 
     if (this.disposed || token !== this.searchToken) {
+      return { move: null, eval: null }
+    }
+    return {
+      move: res.move,
+      eval: {
+        scoreCp: res.scoreCp,
+        mateIn: null,
+        whiteWinProb: res.whiteWinProb,
+        bestMove: res.move,
+      },
+    }
+  }
+
+  async evaluatePosition(
+    model: NeuralModelSpec,
+    fenHistory: string[],
+    legalMoves: string[],
+    isBlack: boolean,
+    temperature = 0,
+  ): Promise<EngineEval | null> {
+    const token = ++this.searchToken
+    await this.ensureModel(model)
+    if (this.disposed || token !== this.searchToken) {
       return null
     }
-    return res.move
+
+    const res = await this.sendRequest<NeuralWorkerResult>({
+      type: 'predict',
+      fenHistory,
+      legalMoves,
+      isBlack,
+      temperature,
+    })
+
+    if (this.disposed || token !== this.searchToken) {
+      return null
+    }
+    return {
+      scoreCp: res.scoreCp,
+      mateIn: null,
+      whiteWinProb: res.whiteWinProb,
+      bestMove: res.move,
+    }
   }
 
   dispose(): void {

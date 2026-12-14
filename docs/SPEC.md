@@ -15,7 +15,8 @@ App web gratuito, não comercial, para **treinar aberturas diariamente** e **jog
 - Atraso mínimo de **1,3s** antes de cada lance da engine (independentemente do nível/engine) para preservar a fluidez das animações.
 - Aviso na primeira vez para baixar o modelo/engine escolhido e guardar no cache do navegador.
 - Escolha de cor (brancas/pretas/aleatório), início padrão ou a partir de uma abertura.
-- Exibição das peças capturadas por cada lado e vantagem material (`+N`), navegação por histórico de lances (setas `←` / `→`, botões ou clique no lance), desfazer, desistir, nova partida e exportar PGN.
+- Exibição das peças capturadas por cada lado e vantagem material (`+N`), barra de avaliação (Eval Bar) ligada à engine ativa (Stockfish, Maia ou Lc0), botão de **Dica** (lâmpada) com seta do melhor lance, navegação por histórico de lances (setas `←` / `→`, botões ou clique no lance), desfazer, desistir, nova partida e exportar PGN.
+- Após o término da partida, botão **Avaliar partida** com classificação dos lances (`Melhor lance`, `Excelente lance`, `Lance bom`, `Fede nem cheira`, `Deu molin`, `Cagou no pau`), resumo geral e navegação sincronizada com a barra de avaliação e seta do melhor lance.
 
 ## Modo Aprender
 Aberturas iniciais (3 linhas cada — linha principal + 2 variações por resposta do adversário): **Italiana** (brancas), **Escocesa** (brancas), **Caro-Kann** (pretas).
@@ -36,4 +37,4 @@ Aberturas iniciais (3 linhas cada — linha principal + 2 variações por respos
 - Fase 2: conta de usuário via API C# (progresso sincronizado).
 
 ## Fora do MVP
-Mais aberturas, temas/peças customizáveis, análise pós-jogo.
+Mais aberturas e temas/peças customizáveis.

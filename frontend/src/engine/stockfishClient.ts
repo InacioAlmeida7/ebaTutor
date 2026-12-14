@@ -1,5 +1,48 @@
+import type { EngineEval } from './evalTypes'
+import { cpToWhiteWinProb, mateToWhiteWinProb } from './evalTypes'
 import { createCachedStockfishWorker } from './stockfishCache'
-import { buildGoCommand, buildStrengthCommands, clampRating, parseBestMove } from './stockfishConfig'
+import {
+  buildGoCommand,
+  buildStrengthCommands,
+  clampRating,
+  parseBestMove,
+  parseUciInfoScore,
+} from './stockfishConfig'
+
+function toWhiteEval(
+  rawScore: { scoreCp: number | null; mateIn: number | null } | null,
+  bestMove: string | null,
+  isBlackToMove: boolean,
+): EngineEval | null {
+  if (!rawScore && !bestMove) {
+    return null
+  }
+  if (!rawScore) {
+    return {
+      scoreCp: 0,
+      mateIn: null,
+      whiteWinProb: 0.5,
+      bestMove,
+    }
+  }
+  if (rawScore.mateIn !== null) {
+    const whiteMate = isBlackToMove ? -rawScore.mateIn : rawScore.mateIn
+    return {
+      scoreCp: null,
+      mateIn: whiteMate,
+      whiteWinProb: mateToWhiteWinProb(whiteMate),
+      bestMove,
+    }
+  }
+  const rawCp = rawScore.scoreCp ?? 0
+  const whiteCp = isBlackToMove ? -rawCp : rawCp
+  return {
+    scoreCp: whiteCp,
+    mateIn: null,
+    whiteWinProb: cpToWhiteWinProb(whiteCp),
+    bestMove,
+  }
+}
 
 interface PendingWait {
   onLine: (line: string) => void
@@ -13,7 +56,7 @@ export class StockfishClient {
   private revokeUrls: (() => void) | null = null
   private readyPromise: Promise<void> | null = null
   private disposed = false
-  private currentRating: number | null = null
+  private currentStrengthMode: string | null = null
   private searchToken = 0
   private searchActive = false
   private pendingWaits: Set<PendingWait> = new Set()
@@ -103,6 +146,7 @@ export class StockfishClient {
     command: string | string[],
     predicate: (line: string) => boolean,
     timeoutMs: number,
+    onLine?: (line: string) => void,
   ): Promise<string> {
     return new Promise((resolve, reject) => {
       if (!this.worker || this.disposed) {
@@ -126,7 +170,11 @@ export class StockfishClient {
 
       const wait: PendingWait = {
         onLine: (line: string) => {
-          if (!settled && predicate(line)) {
+          if (settled) {
+            return
+          }
+          onLine?.(line)
+          if (predicate(line)) {
             settled = true
             cleanup()
             resolve(line)
@@ -169,6 +217,82 @@ export class StockfishClient {
   }
 
   async getBestMove(fen: string, rating: number): Promise<string | null> {
+    const res = await this.getBestMoveWithEval(fen, rating)
+    return res.move
+  }
+
+  async getBestMoveWithEval(
+    fen: string,
+    rating: number,
+  ): Promise<{ move: string | null; eval: EngineEval | null }> {
+    const token = ++this.searchToken
+    await this.init()
+
+    return this.enqueue(async () => {
+      if (this.disposed || !this.worker || token !== this.searchToken) {
+        return { move: null, eval: null }
+      }
+
+      if (this.searchActive) {
+        this.worker.postMessage('stop')
+        await this.sendAndWait('isready', (l) => l.trim() === 'readyok', 5_000)
+        this.searchActive = false
+      }
+
+      if (this.disposed || token !== this.searchToken) {
+        return { move: null, eval: null }
+      }
+
+      const clamped = clampRating(rating)
+      const modeKey = `rating:${clamped}`
+      if (this.currentStrengthMode !== modeKey) {
+        const optionCmds = buildStrengthCommands(clamped)
+        await this.sendAndWait([...optionCmds, 'isready'], (l) => l.trim() === 'readyok', 5_000)
+        this.currentStrengthMode = modeKey
+      }
+
+      if (this.disposed || token !== this.searchToken) {
+        return { move: null, eval: null }
+      }
+
+      this.searchActive = true
+      let latestScore: { scoreCp: number | null; mateIn: number | null } | null = null
+      try {
+        const goCmd = buildGoCommand(clamped)
+        const bestMoveLine = await this.sendAndWait(
+          [`position fen ${fen}`, goCmd],
+          (line) => line.trim().startsWith('bestmove '),
+          10_000,
+          (line) => {
+            const parsed = parseUciInfoScore(line)
+            if (parsed) {
+              latestScore = parsed
+            }
+          },
+        )
+        this.searchActive = false
+
+        if (this.disposed || token !== this.searchToken) {
+          return { move: null, eval: null }
+        }
+
+        const move = parseBestMove(bestMoveLine)
+        const isBlackToMove = fen.split(' ')[1] === 'b'
+        return {
+          move,
+          eval: toWhiteEval(latestScore, move, isBlackToMove),
+        }
+      } catch (err) {
+        this.searchActive = false
+        throw err
+      }
+    })
+  }
+
+  async evaluatePosition(
+    fen: string,
+    options: { depth?: number; movetime?: number } = {},
+  ): Promise<EngineEval | null> {
     const token = ++this.searchToken
     await this.init()
 
@@ -187,24 +311,35 @@ export class StockfishClient {
         return null
       }
 
-      const clamped = clampRating(rating)
-      if (this.currentRating !== clamped) {
-        const optionCmds = buildStrengthCommands(clamped)
-        await this.sendAndWait([...optionCmds, 'isready'], (l) => l.trim() === 'readyok', 5_000)
-        this.currentRating = clamped
+      if (this.currentStrengthMode !== 'analysis') {
+        const analysisCmds = [
+          'setoption name UCI_LimitStrength value false',
+          'setoption name Skill Level value 20',
+          'setoption name Hash value 16',
+        ]
+        await this.sendAndWait([...analysisCmds, 'isready'], (l) => l.trim() === 'readyok', 5_000)
+        this.currentStrengthMode = 'analysis'
       }
 
       if (this.disposed || token !== this.searchToken) {
         return null
       }
 
+      const depth = options.depth ?? 10
+      const movetime = options.movetime ?? 120
       this.searchActive = true
+      let latestScore: { scoreCp: number | null; mateIn: number | null } | null = null
       try {
-        const goCmd = buildGoCommand(clamped)
         const bestMoveLine = await this.sendAndWait(
-          [`position fen ${fen}`, goCmd],
+          [`position fen ${fen}`, `go depth ${depth} movetime ${movetime}`],
           (line) => line.trim().startsWith('bestmove '),
           10_000,
+          (line) => {
+            const parsed = parseUciInfoScore(line)
+            if (parsed) {
+              latestScore = parsed
+            }
+          },
         )
         this.searchActive = false
 
@@ -212,7 +347,9 @@ export class StockfishClient {
           return null
         }
 
-        return parseBestMove(bestMoveLine)
+        const bestMove = parseBestMove(bestMoveLine)
+        const isBlackToMove = fen.split(' ')[1] === 'b'
+        return toWhiteEval(latestScore, bestMove, isBlackToMove)
       } catch (err) {
         this.searchActive = false
         throw err

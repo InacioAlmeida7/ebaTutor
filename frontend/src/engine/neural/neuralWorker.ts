@@ -1,4 +1,5 @@
 import * as ort from 'onnxruntime-web'
+import { wdlToWhiteEval } from '../evalTypes'
 import { decodePolicyOutput, encodeFenHistory } from './encoding'
 
 type WorkerRequest =
@@ -29,6 +30,8 @@ type WorkerResponse =
       requestId: number
       move: string
       confidence: number
+      scoreCp: number
+      whiteWinProb: number
     }
   | {
       type: 'error'
@@ -42,6 +45,8 @@ let session: ort.InferenceSession | null = null
 let activeModelId: string | null = null
 let inputName = '/input/planes'
 let policyOutputName: string | null = null
+let wdlOutputName: string | null = null
+let valueOutputName: string | null = null
 
 async function initSession(modelId: string, modelBuffer: ArrayBuffer): Promise<string> {
   if (session && activeModelId === modelId) {
@@ -84,6 +89,11 @@ async function initSession(modelId: string, modelBuffer: ArrayBuffer): Promise<s
     session.outputNames.find((n) => n.toLowerCase().includes('policy')) ??
     session.outputNames[0] ??
     null
+  wdlOutputName = session.outputNames.find((n) => n.toLowerCase().includes('wdl')) ?? null
+  valueOutputName =
+    session.outputNames.find(
+      (n) => n.toLowerCase().includes('value') && !n.toLowerCase().includes('wdl'),
+    ) ?? null
 
   return usedProvider
 }
@@ -119,11 +129,29 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       const logits = new Float32Array(policyTensor.data as ArrayLike<number>)
       const decoded = decodePolicyOutput(logits, msg.legalMoves, msg.isBlack, msg.temperature)
 
+      let wdl: [number, number, number] | undefined
+      let value: number | undefined
+
+      const wdlTensor = wdlOutputName ? outputs[wdlOutputName] : undefined
+      if (wdlTensor && wdlTensor.data.length >= 3) {
+        const arr = wdlTensor.data as ArrayLike<number>
+        wdl = [Number(arr[0]), Number(arr[1]), Number(arr[2])]
+      } else {
+        const valueTensor = valueOutputName ? outputs[valueOutputName] : undefined
+        if (valueTensor && valueTensor.data.length >= 1) {
+          value = Number((valueTensor.data as ArrayLike<number>)[0])
+        }
+      }
+
+      const evalMetrics = wdlToWhiteEval({ wdl, value }, msg.isBlack)
+
       const response: WorkerResponse = {
         type: 'result',
         requestId: msg.requestId,
         move: decoded.move,
         confidence: decoded.confidence,
+        scoreCp: evalMetrics.scoreCp,
+        whiteWinProb: evalMetrics.whiteWinProb,
       }
       self.postMessage(response)
     }

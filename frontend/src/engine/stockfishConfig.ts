@@ -81,3 +81,27 @@ export function parseBestMove(line: string): string | null {
   }
   return move
 }
+
+export function parseUciInfoScore(
+  line: string,
+): { scoreCp: number | null; mateIn: number | null } | null {
+  const trimmed = line.trim()
+  if (!trimmed.startsWith('info ')) {
+    return null
+  }
+  const cpMatch = /\bscore\s+cp\s+(-?\d+)\b/.exec(trimmed)
+  if (cpMatch) {
+    const scoreCp = Number.parseInt(cpMatch[1], 10)
+    if (Number.isFinite(scoreCp)) {
+      return { scoreCp, mateIn: null }
+    }
+  }
+  const mateMatch = /\bscore\s+mate\s+(-?\d+)\b/.exec(trimmed)
+  if (mateMatch) {
+    const mateIn = Number.parseInt(mateMatch[1], 10)
+    if (Number.isFinite(mateIn)) {
+      return { scoreCp: null, mateIn }
+    }
+  }
+  return null
+}

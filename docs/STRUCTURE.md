@@ -26,6 +26,7 @@
 │   │   ├── App.tsx           # shell, barra superior/lateral e navegação
 │   │   ├── components/
 │   │   │   ├── ChessBoard.tsx            # wrapper Chessground + promoção
+│   │   │   ├── EvalBar.tsx               # barra de avaliação da posição
 │   │   │   ├── EngineDownloadDialog.tsx  # modal nativo de download/cache
 │   │   │   ├── AboutDialog.tsx           # modal nativo de créditos/licenças
 │   │   │   └── Icons.tsx                 # ícones SVG uniformes
@@ -34,6 +35,7 @@
 │   │   │   ├── LearnPage.tsx         # modo Aprender (teoria + prática)
 │   │   │   └── PlayPage.tsx          # modo Jogar (Stockfish, Maia, Lc0)
 │   │   ├── engine/
+│   │   │   ├── evalTypes.ts          # tipos e conversão de avaliação (cp, mate, WDL)
 │   │   │   ├── stockfishConfig.ts    # opções UCI, Elo/Skill, delay mínimo, parsing
 │   │   │   ├── stockfishCache.ts     # Cache Storage + Blob Worker
 │   │   │   ├── stockfishClient.ts    # fila UCI, cancelamento e dispose
@@ -49,6 +51,7 @@
 │   │   │   └── index.ts              # Italiana, Escocesa e Caro-Kann
 │   │   ├── services/
 │   │   │   ├── chessHelpers.ts       # lances legais, promoção, status, PGN
+│   │   │   ├── gameReview.ts         # classificação pós-partida e conversão UCI→SAN
 │   │   │   ├── progressService.ts    # revisão diária, desbloqueio e streak
 │   │   │   └── soundService.ts       # áudio Web Audio API (movimento, captura, cheque, mate, roque)
 │   │   └── styles/
@@ -62,7 +65,8 @@
 │       ├── stockfishClient.test.ts
 │       ├── gameHelpers.test.ts
 │       ├── soundService.test.ts
-│       └── neuralEngine.test.ts
+│       ├── neuralEngine.test.ts
+│       └── gameReview.test.ts
 └── backend/
     ├── EbaTutor.slnx
     └── EbaTutor.Api/         # ASP.NET Core Web API (.NET 10)

@@ -251,7 +251,7 @@ dialog.modal-dialog[open] {
 
 /* Shared Workspace Layout (Board left, Controls right) */
 .workspace-grid {
-  --board-size: min(calc(100dvh - 190px), calc(100vw - 440px), 820px);
+  --board-size: min(calc(100dvh - 190px), calc(100vw - 480px), 800px);
   display: grid;
   grid-template-columns: minmax(320px, var(--board-size)) minmax(320px, 400px);
   justify-content: center;
@@ -737,6 +737,10 @@ dialog.modal-dialog[open] {
 }
 
 .move-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 5px;
@@ -746,6 +750,204 @@ dialog.modal-dialog[open] {
   text-align: left;
   padding: 2px 6px;
   cursor: pointer;
+}
+
+.board-with-eval {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+  width: 100%;
+}
+
+.eval-bar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: #23261f;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  overflow: hidden;
+  user-select: none;
+  min-height: 160px;
+}
+
+.eval-bar--flipped {
+  justify-content: flex-start;
+}
+
+.eval-bar--loading {
+  opacity: 0.85;
+}
+
+.eval-bar-white {
+  width: 100%;
+  background: #eeeed2;
+  transition: height 280ms ease-out;
+}
+
+.eval-bar-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding-inline: 1px;
+  text-align: center;
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.eval-bar-label--top {
+  top: 5px;
+}
+
+.eval-bar-label--bottom {
+  bottom: 5px;
+}
+
+.eval-bar-label--on-white {
+  color: #1b1e19;
+}
+
+.eval-bar-label--on-dark {
+  color: #eeeed2;
+}
+
+.notice-review {
+  align-items: flex-start;
+}
+
+.notice-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.review-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-recessed);
+  font-size: 0.82rem;
+}
+
+.review-pill-label {
+  font-weight: 600;
+}
+
+.review-pill-count {
+  font-weight: 700;
+}
+
+.review-move-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-recessed);
+  font-size: 0.86rem;
+}
+
+.review-move-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.review-best-hint {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.review-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.review-pill--best,
+.review-move-banner--best {
+  border-color: rgba(129, 182, 76, 0.55);
+  background: rgba(129, 182, 76, 0.14);
+  color: #d6efb2;
+}
+.review-tag--best {
+  color: #a6e36a;
+}
+
+.review-pill--excellent,
+.review-move-banner--excellent {
+  border-color: rgba(94, 194, 152, 0.5);
+  background: rgba(94, 194, 152, 0.13);
+  color: #c5f0dc;
+}
+.review-tag--excellent {
+  color: #79e0b5;
+}
+
+.review-pill--good,
+.review-move-banner--good {
+  border-color: rgba(141, 180, 121, 0.42);
+  background: rgba(141, 180, 121, 0.11);
+  color: #d7e5cf;
+}
+.review-tag--good {
+  color: #a4c992;
+}
+
+.review-pill--meh,
+.review-move-banner--meh {
+  border-color: rgba(240, 179, 74, 0.5);
+  background: rgba(240, 179, 74, 0.13);
+  color: #f9dfb0;
+}
+.review-tag--meh {
+  color: #f3c168;
+}
+
+.review-pill--mistake,
+.review-move-banner--mistake {
+  border-color: rgba(235, 134, 66, 0.55);
+  background: rgba(235, 134, 66, 0.14);
+  color: #ffd3b5;
+}
+.review-tag--mistake {
+  color: #f49b5c;
+}
+
+.review-pill--blunder,
+.review-move-banner--blunder {
+  border-color: rgba(224, 92, 92, 0.6);
+  background: rgba(224, 92, 92, 0.15);
+  color: #ffc8c8;
+}
+.review-tag--blunder {
+  color: #f47c7c;
 }
 
 .move-cell:hover {
@@ -841,6 +1043,15 @@ dialog.modal-dialog[open] {
   .workspace-grid.workspace-learn,
   .home-hero {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .board-with-eval {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .eval-bar-label {
+    font-size: 0.58rem;
   }
 
   .board-shell {
