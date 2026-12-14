@@ -4,7 +4,7 @@ App web gratuito, não comercial, para **treinar aberturas diariamente** e **jog
 
 ## Visual (fixo)
 - Peças **Maestro** (Lichess, CC BY-SA 4.0 — creditar na página "Sobre").
-- Tabuleiro verde (claro `#EEEED2`, escuro `#769656`), destaque do último lance.
+- Tabuleiro verde grande (claro `#EEEED2`, escuro `#769656`), destaque do último lance, animação rápida e fluida (200 ms), setas/círculos com botão direito e áudio para lance, captura, roque, cheque, xeque-mate e erro (com botão Som/Mudo na barra superior).
 
 ## Modo Jogar
 - Engine: **Stockfish WASM** no navegador (Web Worker). Maia fica para depois.

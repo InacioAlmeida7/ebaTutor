@@ -181,3 +181,23 @@ export function LockIcon({ size = 16, className }: IconProps) {
     </svg>
   )
 }
+
+export function Volume2Icon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...svgBase(size, className)}>
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+    </svg>
+  )
+}
+
+export function VolumeXIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...svgBase(size, className)}>
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="m22 9-6 6" />
+      <path d="m16 9 6 6" />
+    </svg>
+  )
+}

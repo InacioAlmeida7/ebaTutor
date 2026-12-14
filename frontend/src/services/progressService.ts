@@ -21,6 +21,7 @@ export interface UserProgress {
   version: 1
   streakDays: number
   lastPracticeDate: string | null
+  soundEnabled: boolean
   openings: Record<string, OpeningProgress>
   enginePreferences: EnginePreferences
 }
@@ -76,6 +77,7 @@ export function createDefaultProgress(): UserProgress {
     version: 1,
     streakDays: 0,
     lastPracticeDate: null,
+    soundEnabled: true,
     openings,
     enginePreferences: {
       rating: 1350,
@@ -140,6 +142,7 @@ export function normalizeProgress(raw: unknown): UserProgress {
     version: 1,
     streakDays: typeof obj.streakDays === 'number' && obj.streakDays >= 0 ? obj.streakDays : 0,
     lastPracticeDate: typeof obj.lastPracticeDate === 'string' ? obj.lastPracticeDate : null,
+    soundEnabled: typeof obj.soundEnabled === 'boolean' ? obj.soundEnabled : true,
     openings: normalizedOpenings,
     enginePreferences: { rating, color, openingId },
   }

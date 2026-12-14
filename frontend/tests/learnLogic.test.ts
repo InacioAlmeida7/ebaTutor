@@ -87,7 +87,11 @@ describe('Learn daily review & 0-error unlock logic', () => {
     const recovered = normalizeProgress({ bad: true, openings: { italian: { unlockedCount: 99 } } })
     expect(recovered.openings.italian.unlockedCount).toBe(italian.lines.length)
     expect(recovered.enginePreferences.rating).toBe(1350)
+    expect(recovered.soundEnabled).toBe(true)
     expect(getTotalMasteredLines(recovered)).toEqual({ mastered: 0, total: 9 })
+
+    const muted = normalizeProgress({ soundEnabled: false })
+    expect(muted.soundEnabled).toBe(false)
   })
 
   it('computes effective streak and recommends Line 1 after all today reviews finish', () => {

@@ -49,7 +49,7 @@ export function isPromotionMove(chess: Chess, from: Key, to: Key): boolean {
 export function applyUciMove(
   chess: Chess,
   uci: string,
-): { from: Key; to: Key; san: string } | null {
+): { from: Key; to: Key; san: string; captured?: string; flags: string } | null {
   const clean = uci.trim()
   if (clean.length < 4 || clean.length > 5) {
     return null
@@ -62,7 +62,13 @@ export function applyUciMove(
     if (!result) {
       return null
     }
-    return { from: result.from as Key, to: result.to as Key, san: result.san }
+    return {
+      from: result.from as Key,
+      to: result.to as Key,
+      san: result.san,
+      captured: result.captured,
+      flags: result.flags,
+    }
   } catch {
     return null
   }

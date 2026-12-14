@@ -28,7 +28,7 @@ describe('Chess game helpers', () => {
   it('applies valid UCI moves including promotion and rejects invalid ones', () => {
     const chess = new Chess('8/4P3/8/8/8/8/8/4K2k w - - 0 1')
     const promo = applyUciMove(chess, 'e7e8q')
-    expect(promo).toEqual({ from: 'e7', to: 'e8', san: 'e8=Q' })
+    expect(promo).toEqual({ from: 'e7', to: 'e8', san: 'e8=Q', captured: undefined, flags: 'np' })
     expect(applyUciMove(chess, 'a1a8')).toBeNull()
   })
 

@@ -24,6 +24,7 @@ import {
   markDemoSeen,
   type UserProgress,
 } from '../services/progressService'
+import { classifyMoveSound, playChessSound, preloadSounds } from '../services/soundService'
 
 interface LearnPageProps {
   progress: UserProgress
@@ -191,10 +192,21 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
     }
 
     const timer = window.setTimeout(() => {
+      const snap = latestRef.current
       const nextPly = practicePly + 1
+      const { chess: beforeReply } = buildPositionAtPly(snap.activeLine, practicePly)
+      const replySan = snap.activeLine.moves[practicePly]?.san
+      if (replySan) {
+        const replyMove = beforeReply.move(replySan)
+        if (replyMove) {
+          playChessSound(
+            classifyMoveSound(replyMove, beforeReply.isCheckmate(), beforeReply.inCheck()),
+            { isCapture: Boolean(replyMove.captured) },
+          )
+        }
+      }
       setPracticePly(nextPly)
-      if (nextPly >= activeLine.moves.length) {
-        const snap = latestRef.current
+      if (nextPly >= snap.activeLine.moves.length) {
         const outcome = completeLinePractice(
           snap.progress,
           snap.opening,
@@ -217,12 +229,14 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
   }, [phase, practicePly, practiceAttemptId, activeLine.id, activeLine.moves.length, opening.playerColor])
 
   function handleStartPracticeFromDemo() {
+    preloadSounds()
     onUpdateProgress(markDemoSeen(progress, opening.id, activeLine.id))
     resetSession('practice', activeLine)
   }
 
   function handleRequestHint() {
     if (!showHintArrow) {
+      playChessSound('error')
       setShowHintArrow(true)
       setPracticeErrors((prev) => prev + 1)
     }
@@ -242,15 +256,18 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
       return
     }
 
-    let playedSan: string | null = null
+    let playedMove: ReturnType<Chess['move']> | null = null
     try {
-      const attempt = beforeChess.move({ from, to, promotion: 'q' })
-      playedSan = attempt?.san ?? null
+      playedMove = beforeChess.move({ from, to, promotion: 'q' })
     } catch {
-      playedSan = null
+      playedMove = null
     }
 
-    if (playedSan === expected.san) {
+    if (playedMove?.san === expected.san) {
+      playChessSound(
+        classifyMoveSound(playedMove, beforeChess.isCheckmate(), beforeChess.inCheck()),
+        { isCapture: Boolean(playedMove.captured) },
+      )
       setPracticeMessage(null)
       setShowHintArrow(false)
       const nextPly = practicePly + 1
@@ -259,6 +276,7 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
         finishLine(practiceErrors)
       }
     } else {
+      playChessSound('error')
       setPracticeErrors((prev) => prev + 1)
       setShowHintArrow(true)
       setPracticeMessage('Lance incorreto — siga a seta no tabuleiro.')
@@ -287,13 +305,13 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
     if (phase === 'demo' && demoStep < activeLine.moves.length) {
       const nextExpected = getExpectedMoveDetails(activeLine, demoStep)
       if (nextExpected) {
-        return [{ orig: nextExpected.from, dest: nextExpected.to, brush: 'green' }]
+        return [{ orig: nextExpected.from, dest: nextExpected.to, brush: 'demo' }]
       }
     }
     if (phase === 'practice' && showHintArrow) {
       const expected = getExpectedMoveDetails(activeLine, practicePly)
       if (expected) {
-        return [{ orig: expected.from, dest: expected.to, brush: 'yellow' }]
+        return [{ orig: expected.from, dest: expected.to, brush: 'hint' }]
       }
     }
     return []
@@ -317,7 +335,7 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
   }, [progress, opening])
 
   return (
-    <section className="workspace-grid" aria-label="Modo Aprender">
+    <section className="workspace-grid workspace-learn" aria-label="Modo Aprender">
       <div className="board-column">
         <ChessBoard
           fen={boardPosition.chess.fen()}
@@ -452,7 +470,23 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
                   type="button"
                   className="btn btn-sm"
                   disabled={demoStep >= activeLine.moves.length}
-                  onClick={() => setDemoStep((s) => Math.min(activeLine.moves.length, s + 1))}
+                  onClick={() => {
+                    const nextStep = Math.min(activeLine.moves.length, demoStep + 1)
+                    if (nextStep > demoStep) {
+                      const { chess: demoChess } = buildPositionAtPly(activeLine, demoStep)
+                      const san = activeLine.moves[demoStep]?.san
+                      if (san) {
+                        const m = demoChess.move(san)
+                        if (m) {
+                          playChessSound(
+                            classifyMoveSound(m, demoChess.isCheckmate(), demoChess.inCheck()),
+                            { isCapture: Boolean(m.captured) },
+                          )
+                        }
+                      }
+                    }
+                    setDemoStep(nextStep)
+                  }}
                 >
                   Próximo
                   <ChevronRightIcon size={16} />

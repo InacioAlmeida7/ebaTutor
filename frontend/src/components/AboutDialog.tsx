@@ -97,6 +97,9 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
           <li>
             <strong>Tabuleiro Chessground:</strong> biblioteca do Lichess, sob licença GPL-3.0.
           </li>
+          <li>
+            <strong>Sons padrão:</strong> pacote de áudio do Lichess (lila), sob licença GPL-3.0.
+          </li>
         </ul>
       </div>
 

@@ -1,0 +1,230 @@
+export type ChessSoundKind = 'move' | 'capture' | 'castle' | 'check' | 'checkmate' | 'error'
+
+type BufferKey = 'move' | 'capture' | 'error'
+
+const SOUND_URLS: Record<BufferKey, string> = {
+  move: '/sounds/Move.mp3',
+  capture: '/sounds/Capture.mp3',
+  error: '/sounds/Error.mp3',
+}
+
+let soundEnabled = true
+let audioCtx: AudioContext | null = null
+const bufferCache = new Map<BufferKey, AudioBuffer>()
+let preloadPromise: Promise<void> | null = null
+
+export function setSoundEnabled(enabled: boolean): void {
+  soundEnabled = enabled
+}
+
+export function isSoundEnabled(): boolean {
+  return soundEnabled
+}
+
+export function classifyMoveSound(
+  move: { san: string; captured?: string; flags?: string },
+  isCheckmate: boolean,
+  isCheck: boolean,
+): Exclude<ChessSoundKind, 'error'> {
+  if (isCheckmate || move.san.endsWith('#')) {
+    return 'checkmate'
+  }
+  if (isCheck || move.san.includes('+')) {
+    return 'check'
+  }
+  const flags = move.flags ?? ''
+  if (flags.includes('k') || flags.includes('q') || move.san.startsWith('O-O')) {
+    return 'castle'
+  }
+  if (move.captured || flags.includes('c') || flags.includes('e') || move.san.includes('x')) {
+    return 'capture'
+  }
+  return 'move'
+}
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') {
+    return null
+  }
+  if (audioCtx) {
+    if (audioCtx.state === 'suspended') {
+      void audioCtx.resume().catch(() => undefined)
+    }
+    return audioCtx
+  }
+  const Ctor =
+    window.AudioContext ??
+    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!Ctor) {
+    return null
+  }
+  try {
+    audioCtx = new Ctor()
+    if (audioCtx.state === 'suspended') {
+      void audioCtx.resume().catch(() => undefined)
+    }
+    return audioCtx
+  } catch {
+    return null
+  }
+}
+
+async function loadBuffer(ctx: AudioContext, key: BufferKey): Promise<AudioBuffer | null> {
+  const cached = bufferCache.get(key)
+  if (cached) {
+    return cached
+  }
+  try {
+    const response = await fetch(SOUND_URLS[key])
+    if (!response.ok) {
+      return null
+    }
+    const raw = await response.arrayBuffer()
+    const decoded = await ctx.decodeAudioData(raw)
+    bufferCache.set(key, decoded)
+    return decoded
+  } catch {
+    return null
+  }
+}
+
+export function preloadSounds(): void {
+  const ctx = getAudioContext()
+  if (!ctx || preloadPromise) {
+    return
+  }
+  preloadPromise = Promise.all([
+    loadBuffer(ctx, 'move'),
+    loadBuffer(ctx, 'capture'),
+    loadBuffer(ctx, 'error'),
+  ])
+    .then(() => undefined)
+    .catch(() => undefined)
+}
+
+function playBuffer(
+  ctx: AudioContext,
+  buffer: AudioBuffer,
+  delaySeconds = 0,
+  playbackRate = 1,
+  gainValue = 0.85,
+): void {
+  const source = ctx.createBufferSource()
+  source.buffer = buffer
+  source.playbackRate.value = playbackRate
+  const gain = ctx.createGain()
+  gain.gain.value = gainValue
+  source.connect(gain)
+  gain.connect(ctx.destination)
+  source.start(ctx.currentTime + delaySeconds)
+}
+
+function playTone(
+  ctx: AudioContext,
+  freq: number,
+  durationSec: number,
+  gainValue: number,
+  delaySeconds = 0,
+  type: OscillatorType = 'triangle',
+  endFreq?: number,
+): void {
+  const start = ctx.currentTime + delaySeconds
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = type
+  osc.frequency.setValueAtTime(freq, start)
+  if (endFreq !== undefined) {
+    osc.frequency.exponentialRampToValueAtTime(endFreq, start + durationSec)
+  }
+  gain.gain.setValueAtTime(Math.max(0.001, gainValue), start)
+  gain.gain.exponentialRampToValueAtTime(0.0008, start + durationSec)
+  osc.connect(gain)
+  gain.connect(ctx.destination)
+  osc.start(start)
+  osc.stop(start + durationSec + 0.02)
+}
+
+export function playChessSound(
+  kind: ChessSoundKind,
+  options?: { isCapture?: boolean },
+): void {
+  if (!soundEnabled) {
+    return
+  }
+  const ctx = getAudioContext()
+  if (!ctx) {
+    return
+  }
+
+  const trigger = async () => {
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => undefined)
+    }
+
+    if (kind === 'error') {
+      const buf = await loadBuffer(ctx, 'error')
+      if (buf) {
+        playBuffer(ctx, buf, 0, 1, 0.75)
+      } else {
+        playTone(ctx, 210, 0.14, 0.16, 0, 'sawtooth', 150)
+      }
+      return
+    }
+
+    const baseKey: BufferKey =
+      kind === 'capture' || options?.isCapture ? 'capture' : 'move'
+    const baseBuf = await loadBuffer(ctx, baseKey)
+
+    if (kind === 'move') {
+      if (baseBuf) {
+        playBuffer(ctx, baseBuf, 0, 1, 0.85)
+      } else {
+        playTone(ctx, 260, 0.06, 0.18, 0, 'triangle', 140)
+      }
+      return
+    }
+
+    if (kind === 'capture') {
+      if (baseBuf) {
+        playBuffer(ctx, baseBuf, 0, 1, 0.9)
+      } else {
+        playTone(ctx, 320, 0.09, 0.24, 0, 'triangle', 110)
+      }
+      return
+    }
+
+    if (kind === 'castle') {
+      if (baseBuf) {
+        playBuffer(ctx, baseBuf, 0, 1, 0.85)
+        playBuffer(ctx, baseBuf, 0.095, 1.08, 0.82)
+      } else {
+        playTone(ctx, 260, 0.06, 0.18, 0, 'triangle', 140)
+        playTone(ctx, 285, 0.06, 0.18, 0.095, 'triangle', 155)
+      }
+      return
+    }
+
+    if (kind === 'check') {
+      if (baseBuf) {
+        playBuffer(ctx, baseBuf, 0, 1, 0.8)
+      } else {
+        playTone(ctx, 280, 0.07, 0.18, 0, 'triangle', 140)
+      }
+      playTone(ctx, 880, 0.14, 0.12, 0.02, 'sine', 660)
+      return
+    }
+
+    if (kind === 'checkmate') {
+      if (baseBuf) {
+        playBuffer(ctx, baseBuf, 0, 1, 0.85)
+      } else {
+        playTone(ctx, 300, 0.08, 0.2, 0, 'triangle', 130)
+      }
+      playTone(ctx, 523.25, 0.45, 0.12, 0.03, 'triangle')
+      playTone(ctx, 659.25, 0.45, 0.1, 0.09, 'triangle')
+      playTone(ctx, 783.99, 0.5, 0.12, 0.15, 'sine')
+    }
+  }
+
+  void trigger()
+}

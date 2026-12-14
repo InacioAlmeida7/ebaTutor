@@ -3,8 +3,9 @@
 .board-shell {
   position: relative;
   width: 100%;
-  max-width: 560px;
+  max-width: none;
   aspect-ratio: 1 / 1;
+  container-type: inline-size;
   border-radius: 6px;
   overflow: hidden;
   border: 1px solid #32382e;
@@ -59,9 +60,13 @@
 /* Coordinates matching Lichess green board contrast */
 .board-shell .cg-wrap coords {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: clamp(11px, 2cqi, 15px);
   font-weight: 700;
   opacity: 0.95;
+}
+
+.board-shell .cg-wrap .cg-shapes {
+  opacity: 0.85;
 }
 
 .board-shell .cg-wrap coords.ranks {

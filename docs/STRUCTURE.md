@@ -18,6 +18,7 @@
 │   ├── .oxlintrc.json
 │   ├── public/
 │   │   ├── pieces/maestro/   # 12 SVGs das peças Maestro (wP..bK)
+│   │   ├── sounds/           # Move.mp3, Capture.mp3, Error.mp3 (Lichess)
 │   │   └── engine/           # stockfish-19-lite-single.js e .wasm
 │   ├── src/
 │   │   ├── main.tsx          # entrada React + CSS globais
@@ -40,7 +41,8 @@
 │   │   │   └── index.ts              # Italiana, Escocesa e Caro-Kann
 │   │   ├── services/
 │   │   │   ├── chessHelpers.ts       # lances legais, promoção, status, PGN
-│   │   │   └── progressService.ts    # revisão diária, desbloqueio e streak
+│   │   │   ├── progressService.ts    # revisão diária, desbloqueio e streak
+│   │   │   └── soundService.ts       # áudio Web Audio API (movimento, captura, cheque, mate, roque)
 │   │   └── styles/
 │   │       ├── tokens.css            # paleta e tipografia
 │   │       ├── global.css            # layout, botões, modais e responsividade
@@ -50,7 +52,8 @@
 │       ├── learnLogic.test.ts
 │       ├── stockfishConfig.test.ts
 │       ├── stockfishClient.test.ts
-│       └── gameHelpers.test.ts
+│       ├── gameHelpers.test.ts
+│       └── soundService.test.ts
 └── backend/
     ├── EbaTutor.slnx
     └── EbaTutor.Api/         # ASP.NET Core Web API (.NET 10)

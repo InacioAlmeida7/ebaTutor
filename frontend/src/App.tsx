@@ -1,10 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AboutDialog } from './components/AboutDialog'
-import { BookOpenIcon, CpuIcon, InfoIcon, KnightMark } from './components/Icons'
+import {
+  BookOpenIcon,
+  CpuIcon,
+  InfoIcon,
+  KnightMark,
+  Volume2Icon,
+  VolumeXIcon,
+} from './components/Icons'
 import { HomePage } from './pages/HomePage'
 import { LearnPage } from './pages/LearnPage'
 import { PlayPage } from './pages/PlayPage'
 import { loadProgress, saveProgress, type UserProgress } from './services/progressService'
+import { preloadSounds, setSoundEnabled } from './services/soundService'
 
 type RouteView = 'home' | 'learn' | 'play'
 
@@ -14,9 +22,25 @@ export function App() {
   const [aboutOpen, setAboutOpen] = useState<boolean>(false)
   const [progress, setProgress] = useState<UserProgress>(() => loadProgress())
 
+  useEffect(() => {
+    setSoundEnabled(progress.soundEnabled)
+  }, [progress.soundEnabled])
+
   function handleUpdateProgress(next: UserProgress) {
     setProgress(next)
     saveProgress(next)
+  }
+
+  function handleToggleSound() {
+    const nextEnabled = !progress.soundEnabled
+    setSoundEnabled(nextEnabled)
+    if (nextEnabled) {
+      preloadSounds()
+    }
+    handleUpdateProgress({
+      ...progress,
+      soundEnabled: nextEnabled,
+    })
   }
 
   function handleGoLearn(openingId?: string) {
@@ -65,6 +89,17 @@ export function App() {
             >
               <CpuIcon size={16} />
               Jogar
+            </button>
+            <button
+              type="button"
+              className="nav-btn"
+              aria-label={progress.soundEnabled ? 'Silenciar som' : 'Ativar som'}
+              aria-pressed={!progress.soundEnabled}
+              title={progress.soundEnabled ? 'Som ativado' : 'Som silenciado'}
+              onClick={handleToggleSound}
+            >
+              {progress.soundEnabled ? <Volume2Icon size={16} /> : <VolumeXIcon size={16} />}
+              <span>{progress.soundEnabled ? 'Som' : 'Mudo'}</span>
             </button>
             <button
               type="button"

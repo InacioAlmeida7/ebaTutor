@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Chessground } from 'chessground'
 import type { Api } from 'chessground/api'
+import type { Config } from 'chessground/config'
 import type { DrawShape } from 'chessground/draw'
 import type { Key } from 'chessground/types'
 import 'chessground/assets/chessground.base.css'
@@ -39,6 +40,15 @@ const PROMOTION_OPTIONS: { piece: PromotionPiece; label: string }[] = [
   { piece: 'n', label: 'Cavalo' },
 ]
 
+const BOARD_BRUSHES = {
+  green: { key: 'g', color: '#f0a01c', opacity: 0.9, lineWidth: 10 },
+  red: { key: 'r', color: '#dc3545', opacity: 0.9, lineWidth: 10 },
+  blue: { key: 'b', color: '#3b82f6', opacity: 0.9, lineWidth: 10 },
+  yellow: { key: 'y', color: '#2f9e44', opacity: 0.9, lineWidth: 10 },
+  demo: { key: 'demo', color: '#2f9e44', opacity: 0.88, lineWidth: 10 },
+  hint: { key: 'hint', color: '#f0a01c', opacity: 0.92, lineWidth: 10 },
+}
+
 export function ChessBoard({
   fen,
   orientation,
@@ -59,6 +69,8 @@ export function ChessBoard({
   const hostRef = useRef<HTMLDivElement | null>(null)
   const apiRef = useRef<Api | null>(null)
   const onMoveRef = useRef(onMove)
+  const prevFenRef = useRef<string | null>(null)
+  const prevSyncNonceRef = useRef<number>(syncNonce)
 
   useEffect(() => {
     onMoveRef.current = onMove
@@ -70,17 +82,24 @@ export function ChessBoard({
       return
     }
 
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+    prevFenRef.current = null
+
     const cg = Chessground(el, {
       orientation,
       coordinates: true,
       viewOnly: staticPreview,
+      disableContextMenu: !staticPreview,
       highlight: {
         lastMove: true,
         check: true,
       },
       animation: {
-        enabled: true,
-        duration: 160,
+        enabled: !reducedMotion,
+        duration: 200,
       },
       movable: {
         free: false,
@@ -91,8 +110,11 @@ export function ChessBoard({
         },
       },
       drawable: {
-        enabled: false,
+        enabled: !staticPreview,
         visible: true,
+        eraseOnClick: true,
+        defaultSnapToValidMove: true,
+        brushes: BOARD_BRUSHES,
       },
     })
 
@@ -109,8 +131,12 @@ export function ChessBoard({
     if (!cg) {
       return
     }
-    cg.set({
-      fen,
+
+    const fenChanged = prevFenRef.current !== fen || prevSyncNonceRef.current !== syncNonce
+    prevFenRef.current = fen
+    prevSyncNonceRef.current = syncNonce
+
+    const config: Config = {
       turnColor,
       viewOnly: staticPreview,
       lastMove,
@@ -124,7 +150,13 @@ export function ChessBoard({
       drawable: {
         autoShapes: drawableShapes,
       },
-    })
+    }
+
+    if (fenChanged) {
+      config.fen = fen
+    }
+
+    cg.set(config)
   }, [
     fen,
     orientation,

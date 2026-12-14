@@ -33,6 +33,7 @@ import {
   type PromotionPiece,
 } from '../services/chessHelpers'
 import type { UserProgress } from '../services/progressService'
+import { classifyMoveSound, playChessSound, preloadSounds } from '../services/soundService'
 
 interface PlayPageProps {
   progress: UserProgress
@@ -153,6 +154,14 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
           setEngineThinking(false)
           return
         }
+        playChessSound(
+          classifyMoveSound(
+            applied,
+            chessRef.current.isCheckmate(),
+            chessRef.current.inCheck(),
+          ),
+          { isCapture: Boolean(applied.captured) },
+        )
         syncFromChess([applied.from, applied.to])
         setEngineThinking(false)
       } catch (err) {
@@ -169,6 +178,7 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
   )
 
   const startNewGame = useCallback(async () => {
+    preloadSounds()
     setEngineError(null)
     setEngineThinking(false)
     setPendingPromotion(null)
@@ -232,6 +242,10 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         return
       }
       setPendingPromotion(null)
+      playChessSound(
+        classifyMoveSound(move, chess.isCheckmate(), chess.inCheck()),
+        { isCapture: Boolean(move.captured) },
+      )
       syncFromChess([move.from as Key, move.to as Key])
 
       const status = getGameStatus(chess, null)
