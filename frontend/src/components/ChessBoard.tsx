@@ -99,7 +99,7 @@ export function ChessBoard({
       },
       animation: {
         enabled: !reducedMotion,
-        duration: 200,
+        duration: 300,
       },
       movable: {
         free: false,

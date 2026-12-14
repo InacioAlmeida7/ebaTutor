@@ -95,6 +95,18 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
             .
           </li>
           <li>
+            <strong>Maia Chess:</strong> modelos humanos (1100–1900) pelo CSSLab / Universidade de
+            Toronto, via{' '}
+            <a href="https://huggingface.co/lczerolens" target="_blank" rel="noreferrer">
+              lczerolens
+            </a>
+            .
+          </li>
+          <li>
+            <strong>Leela Chess Zero (Lc0) &amp; ONNX Runtime Web:</strong> redes neurais abertas
+            (GPL-3.0) executadas no navegador via ONNX Runtime Web (MIT).
+          </li>
+          <li>
             <strong>Tabuleiro Chessground:</strong> biblioteca do Lichess, sob licença GPL-3.0.
           </li>
           <li>

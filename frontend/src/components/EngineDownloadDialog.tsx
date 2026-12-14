@@ -1,10 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { downloadAndCacheStockfish, type DownloadProgress } from '../engine/stockfishCache'
-import { STOCKFISH_TOTAL_BYTES } from '../engine/stockfishConfig'
+import type { DownloadProgress } from '../engine/stockfishCache'
 import { AlertCircleIcon, CloseIcon, DownloadIcon } from './Icons'
 
-interface StockfishDialogProps {
+interface EngineDownloadDialogProps {
   open: boolean
+  title: string
+  description: string
+  sizeBytes: number
+  onDownload: (
+    onProgress: (progress: DownloadProgress) => void,
+    signal: AbortSignal,
+  ) => Promise<void>
   onClose: () => void
   onDownloaded: () => void
 }
@@ -13,7 +19,15 @@ function formatMegabytes(bytes: number): string {
   return `${(bytes / 1_000_000).toFixed(2).replace('.', ',')} MB`
 }
 
-export function StockfishDialog({ open, onClose, onDownloaded }: StockfishDialogProps) {
+export function EngineDownloadDialog({
+  open,
+  title,
+  description,
+  sizeBytes,
+  onDownload,
+  onClose,
+  onDownloaded,
+}: EngineDownloadDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const primaryBtnRef = useRef<HTMLButtonElement | null>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -21,7 +35,7 @@ export function StockfishDialog({ open, onClose, onDownloaded }: StockfishDialog
   const [downloading, setDownloading] = useState(false)
   const [progress, setProgress] = useState<DownloadProgress>({
     loaded: 0,
-    total: STOCKFISH_TOTAL_BYTES,
+    total: sizeBytes,
     percent: 0,
   })
   const [error, setError] = useState<string | null>(null)
@@ -56,7 +70,7 @@ export function StockfishDialog({ open, onClose, onDownloaded }: StockfishDialog
       dialog.returnValue = ''
       setError(null)
       setDownloading(false)
-      setProgress({ loaded: 0, total: STOCKFISH_TOTAL_BYTES, percent: 0 })
+      setProgress({ loaded: 0, total: sizeBytes, percent: 0 })
       onClose()
     }
     const handleCancel = (event: Event) => {
@@ -70,15 +84,16 @@ export function StockfishDialog({ open, onClose, onDownloaded }: StockfishDialog
       dialog.removeEventListener('close', handleClose)
       dialog.removeEventListener('cancel', handleCancel)
     }
-  }, [downloading, onClose])
+  }, [downloading, onClose, sizeBytes])
 
   async function handleStartDownload() {
     setError(null)
     setDownloading(true)
+    setProgress({ loaded: 0, total: sizeBytes, percent: 0 })
     const controller = new AbortController()
     abortRef.current = controller
     try {
-      await downloadAndCacheStockfish((next) => setProgress(next), controller.signal)
+      await onDownload((next) => setProgress(next), controller.signal)
       onDownloaded()
       dialogRef.current?.close()
     } catch (err) {
@@ -88,7 +103,7 @@ export function StockfishDialog({ open, onClose, onDownloaded }: StockfishDialog
       setError(
         err instanceof Error
           ? err.message
-          : 'Não foi possível baixar o Stockfish. Verifique a conexão e tente novamente.',
+          : 'Não foi possível concluir o download. Verifique a conexão e tente novamente.',
       )
       setDownloading(false)
     }
@@ -103,7 +118,7 @@ export function StockfishDialog({ open, onClose, onDownloaded }: StockfishDialog
     >
       <div className="modal-header">
         <h1 id={titleId} className="modal-title">
-          Baixar engine Stockfish
+          {title}
         </h1>
         <button
           type="button"
@@ -117,10 +132,7 @@ export function StockfishDialog({ open, onClose, onDownloaded }: StockfishDialog
       </div>
 
       <div className="modal-body">
-        <p>
-          O Stockfish 19 (~{formatMegabytes(STOCKFISH_TOTAL_BYTES)}) será baixado e guardado no
-          cache do navegador para rodar localmente sem depender do servidor.
-        </p>
+        <p>{description}</p>
         <p>Nas próximas partidas, ele abre direto do cache.</p>
 
         {downloading && (

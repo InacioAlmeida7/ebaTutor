@@ -1,18 +1,21 @@
 # Especificação — ebaTutor (MVP)
 
-App web gratuito, não comercial, para **treinar aberturas diariamente** e **jogar contra o Stockfish**.
+App web gratuito, não comercial, para **treinar aberturas diariamente** e **jogar contra Stockfish, Maia Chess e Leela Chess Zero (Lc0)**.
 
 ## Visual (fixo)
 - Peças **Maestro** (Lichess, CC BY-SA 4.0 — creditar na página "Sobre").
-- Tabuleiro verde grande (claro `#EEEED2`, escuro `#769656`), destaque do último lance, animação rápida e fluida (200 ms), setas/círculos com botão direito e áudio para lance, captura, roque, cheque, xeque-mate e erro (com botão Som/Mudo na barra superior).
+- Tabuleiro verde grande (claro `#EEEED2`, escuro `#769656`), destaque do último lance, animação suave (300 ms), setas/círculos com botão direito e áudio para lance, captura, roque, cheque, xeque-mate, erro e vitória (`Victory.mp3` ao dar xeque-mate no oponente), com botão Som/Mudo.
+- No modo Jogar em telas desktop, o menu fica na lateral esquerda para dar mais espaço ao tabuleiro.
 
 ## Modo Jogar
-- Engine: **Stockfish WASM** no navegador (Web Worker). Maia fica para depois.
-- Nível por rating (`UCI_LimitStrength` + `UCI_Elo`, ~1350–3190); abaixo disso, `Skill Level` 0–20.
-- Atraso mínimo de **1,3s** antes de cada lance da engine (independentemente do nível) para preservar a fluidez das animações.
-- Aviso na primeira vez: download da engine, guardada no cache do navegador.
+- Engines no navegador:
+  - **Stockfish 19 WASM** (Web Worker): nível por rating (`UCI_LimitStrength` + `UCI_Elo`, 1350–3000) ou `Skill Level` (800–1319).
+  - **Maia Chess** (ONNX via `onnxruntime-web`): modelos humanos de 1100 a 1900 Elo.
+  - **Leela Chess Zero (Lc0)** (ONNX via `onnxruntime-web`): redes `TinyGyal` (Leve), `128x10` (Padrão) e `T1-256x10` (Forte).
+- Atraso mínimo de **1,3s** antes de cada lance da engine (independentemente do nível/engine) para preservar a fluidez das animações.
+- Aviso na primeira vez para baixar o modelo/engine escolhido e guardar no cache do navegador.
 - Escolha de cor (brancas/pretas/aleatório), início padrão ou a partir de uma abertura.
-- Desfazer, desistir, nova partida, exportar PGN.
+- Exibição das peças capturadas por cada lado e vantagem material (`+N`), navegação por histórico de lances (setas `←` / `→`, botões ou clique no lance), desfazer, desistir, nova partida e exportar PGN.
 
 ## Modo Aprender
 Aberturas iniciais (3 linhas cada — linha principal + 2 variações por resposta do adversário): **Italiana** (brancas), **Escocesa** (brancas), **Caro-Kann** (pretas).
@@ -33,4 +36,4 @@ Aberturas iniciais (3 linhas cada — linha principal + 2 variações por respos
 - Fase 2: conta de usuário via API C# (progresso sincronizado).
 
 ## Fora do MVP
-Maia Chess, mais aberturas, temas/peças customizáveis, análise pós-jogo.
+Mais aberturas, temas/peças customizáveis, análise pós-jogo.

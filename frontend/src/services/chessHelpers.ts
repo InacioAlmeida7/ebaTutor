@@ -176,6 +176,82 @@ export function formatMovePairs(history: string[]): MovePair[] {
   return pairs
 }
 
+export type CapturablePiece = Exclude<PieceSymbol, 'k'>
+
+export interface CapturedMaterial {
+  /** Black pieces captured by White, sorted Q -> R -> B -> N -> P */
+  capturedByWhite: CapturablePiece[]
+  /** White pieces captured by Black, sorted Q -> R -> B -> N -> P */
+  capturedByBlack: CapturablePiece[]
+  /** Net positive material advantage for White (0 if tied or behind) */
+  whiteAdvantage: number
+  /** Net positive material advantage for Black (0 if tied or behind) */
+  blackAdvantage: number
+}
+
+const PIECE_VALUES: Record<CapturablePiece, number> = {
+  q: 9,
+  r: 5,
+  b: 3,
+  n: 3,
+  p: 1,
+}
+
+const PIECE_ORDER: Record<CapturablePiece, number> = {
+  q: 0,
+  r: 1,
+  b: 2,
+  n: 3,
+  p: 4,
+}
+
+export function getCapturedMaterial(history: string[]): CapturedMaterial {
+  const replay = new Chess()
+  const capturedByWhite: CapturablePiece[] = []
+  const capturedByBlack: CapturablePiece[] = []
+
+  for (const san of history) {
+    const move = replay.move(san)
+    if (move?.captured && move.captured !== 'k') {
+      const piece = move.captured as CapturablePiece
+      if (move.color === 'w') {
+        capturedByWhite.push(piece)
+      } else {
+        capturedByBlack.push(piece)
+      }
+    }
+  }
+
+  capturedByWhite.sort((a, b) => PIECE_ORDER[a] - PIECE_ORDER[b])
+  capturedByBlack.sort((a, b) => PIECE_ORDER[a] - PIECE_ORDER[b])
+
+  const whiteScore = capturedByWhite.reduce((sum, p) => sum + PIECE_VALUES[p], 0)
+  const blackScore = capturedByBlack.reduce((sum, p) => sum + PIECE_VALUES[p], 0)
+
+  return {
+    capturedByWhite,
+    capturedByBlack,
+    whiteAdvantage: Math.max(0, whiteScore - blackScore),
+    blackAdvantage: Math.max(0, blackScore - whiteScore),
+  }
+}
+
+export function buildPositionAtPly(
+  history: string[],
+  ply: number,
+): { chess: Chess; lastMove?: [Key, Key] } {
+  const chess = new Chess()
+  const limit = Math.max(0, Math.min(ply, history.length))
+  let lastMove: [Key, Key] | undefined
+  for (let i = 0; i < limit; i += 1) {
+    const move = chess.move(history[i])
+    if (move) {
+      lastMove = [move.from as Key, move.to as Key]
+    }
+  }
+  return { chess, lastMove }
+}
+
 export function exportCleanPgn(
   chess: Chess,
   meta: { white: string; black: string; result?: string },

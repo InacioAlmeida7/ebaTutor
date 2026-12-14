@@ -54,7 +54,7 @@ export function HomePage({ progress, onNavigateLearn, onNavigatePlay }: HomePage
             </button>
             <button type="button" className="btn" onClick={onNavigatePlay}>
               <CpuIcon size={18} />
-              Jogar contra Stockfish
+              Jogar contra engines
             </button>
           </div>
         </div>

@@ -62,8 +62,10 @@ export function App() {
     setView('learn')
   }
 
+  const isPlaySidebar = view === 'play'
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell${isPlaySidebar ? ' app-shell--sidebar' : ''}`}>
       <header className="topbar">
         <div className="topbar-inner">
           <button

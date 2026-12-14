@@ -106,18 +106,28 @@ describe('Chess sound classification & toggle', () => {
       vi.fn(async (url: string) => ({
         ok: true,
         arrayBuffer: async () =>
-          new ArrayBuffer(url.includes('Capture') ? 3432 : url.includes('Error') ? 1689 : 2547),
+          new ArrayBuffer(
+            url.includes('Victory')
+              ? 36813
+              : url.includes('Capture')
+                ? 3432
+                : url.includes('Error')
+                  ? 1689
+                  : 2547,
+          ),
       })),
     )
 
     unlockAudio()
-    await new Promise((r) => setTimeout(r, 10))
+    await new Promise((r) => setTimeout(r, 15))
 
     playChessSound('move')
     playChessSound('capture', { isCapture: true })
+    playChessSound('victory')
 
-    expect(playedSources).toHaveLength(2)
+    expect(playedSources).toHaveLength(3)
     expect((playedSources[0].buffer as { byteLength: number }).byteLength).toBe(2547)
     expect((playedSources[1].buffer as { byteLength: number }).byteLength).toBe(3432)
+    expect((playedSources[2].buffer as { byteLength: number }).byteLength).toBe(36813)
   })
 })

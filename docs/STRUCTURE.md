@@ -19,24 +19,31 @@
 │   ├── .oxlintrc.json
 │   ├── public/
 │   │   ├── pieces/maestro/   # 12 SVGs das peças Maestro (wP..bK)
-│   │   ├── sounds/           # Move.mp3, Capture.mp3, Error.mp3 (Lichess)
+│   │   ├── sounds/           # Move.mp3, Capture.mp3, Error.mp3, Victory.mp3
 │   │   └── engine/           # stockfish-19-lite-single.js e .wasm
 │   ├── src/
 │   │   ├── main.tsx          # entrada React + CSS globais
-│   │   ├── App.tsx           # shell, barra superior e navegação
+│   │   ├── App.tsx           # shell, barra superior/lateral e navegação
 │   │   ├── components/
-│   │   │   ├── ChessBoard.tsx        # wrapper Chessground + promoção
-│   │   │   ├── StockfishDialog.tsx   # modal nativo de download/cache
-│   │   │   ├── AboutDialog.tsx       # modal nativo de créditos/licenças
-│   │   │   └── Icons.tsx             # ícones SVG uniformes
+│   │   │   ├── ChessBoard.tsx            # wrapper Chessground + promoção
+│   │   │   ├── EngineDownloadDialog.tsx  # modal nativo de download/cache
+│   │   │   ├── AboutDialog.tsx           # modal nativo de créditos/licenças
+│   │   │   └── Icons.tsx                 # ícones SVG uniformes
 │   │   ├── pages/
 │   │   │   ├── HomePage.tsx          # início, prévia e resumo diário
 │   │   │   ├── LearnPage.tsx         # modo Aprender (teoria + prática)
-│   │   │   └── PlayPage.tsx          # modo Jogar contra Stockfish
+│   │   │   └── PlayPage.tsx          # modo Jogar (Stockfish, Maia, Lc0)
 │   │   ├── engine/
-│   │   │   ├── stockfishConfig.ts    # opções UCI, Elo/Skill, parsing
+│   │   │   ├── stockfishConfig.ts    # opções UCI, Elo/Skill, delay mínimo, parsing
 │   │   │   ├── stockfishCache.ts     # Cache Storage + Blob Worker
-│   │   │   └── stockfishClient.ts    # fila UCI, cancelamento e dispose
+│   │   │   ├── stockfishClient.ts    # fila UCI, cancelamento e dispose
+│   │   │   └── neural/               # Maia Chess & Leela Chess Zero (ONNX)
+│   │   │       ├── models.ts         # catálogo Maia (1100–1900) e Lc0
+│   │   │       ├── policyIndex.ts    # mapa de 1858 lances da política Lc0
+│   │   │       ├── encoding.ts       # codificador 112 planos + decodificador
+│   │   │       ├── modelCache.ts     # download streaming + Cache Storage
+│   │   │       ├── neuralWorker.ts   # Web Worker ONNX Runtime (WebGPU/WASM)
+│   │   │       └── neuralClient.ts   # ciclo de vida do worker neural
 │   │   ├── data/openings/
 │   │   │   ├── types.ts              # tipos das aberturas e linhas
 │   │   │   └── index.ts              # Italiana, Escocesa e Caro-Kann
@@ -54,7 +61,8 @@
 │       ├── stockfishConfig.test.ts
 │       ├── stockfishClient.test.ts
 │       ├── gameHelpers.test.ts
-│       └── soundService.test.ts
+│       ├── soundService.test.ts
+│       └── neuralEngine.test.ts
 └── backend/
     ├── EbaTutor.slnx
     └── EbaTutor.Api/         # ASP.NET Core Web API (.NET 10)

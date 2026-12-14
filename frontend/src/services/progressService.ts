@@ -1,5 +1,6 @@
 import { OPENINGS } from '../data/openings'
 import type { OpeningDefinition, OpeningLine } from '../data/openings/types'
+import type { EngineKind, Lc0ModelId } from '../engine/neural/models'
 
 export const PROGRESS_STORAGE_KEY = 'ebatutor_progress_v1'
 
@@ -12,7 +13,10 @@ export interface OpeningProgress {
 }
 
 export interface EnginePreferences {
+  engineId: EngineKind
   rating: number
+  maiaRating: number
+  lc0ModelId: Lc0ModelId
   color: 'white' | 'black' | 'random'
   openingId: string
 }
@@ -80,7 +84,10 @@ export function createDefaultProgress(): UserProgress {
     soundEnabled: true,
     openings,
     enginePreferences: {
+      engineId: 'stockfish',
       rating: 1350,
+      maiaRating: 1500,
+      lc0ModelId: 'lc0-10-4238',
       color: 'white',
       openingId: 'standard',
     },
@@ -127,10 +134,25 @@ export function normalizeProgress(raw: unknown): UserProgress {
   }
 
   const prefs = obj.enginePreferences
+  const engineId: EngineKind =
+    prefs && (prefs.engineId === 'stockfish' || prefs.engineId === 'maia' || prefs.engineId === 'lc0')
+      ? prefs.engineId
+      : fallback.enginePreferences.engineId
   const rating =
     prefs && typeof prefs.rating === 'number'
       ? Math.max(800, Math.min(3000, Math.round(prefs.rating)))
       : fallback.enginePreferences.rating
+  const maiaRating =
+    prefs && typeof prefs.maiaRating === 'number'
+      ? Math.max(1100, Math.min(1900, Math.round(prefs.maiaRating / 100) * 100))
+      : fallback.enginePreferences.maiaRating
+  const lc0ModelId: Lc0ModelId =
+    prefs &&
+    (prefs.lc0ModelId === 'tinygyal-8' ||
+      prefs.lc0ModelId === 'lc0-10-4238' ||
+      prefs.lc0ModelId === 't1-256x10')
+      ? prefs.lc0ModelId
+      : fallback.enginePreferences.lc0ModelId
   const color =
     prefs && (prefs.color === 'white' || prefs.color === 'black' || prefs.color === 'random')
       ? prefs.color
@@ -144,7 +166,7 @@ export function normalizeProgress(raw: unknown): UserProgress {
     lastPracticeDate: typeof obj.lastPracticeDate === 'string' ? obj.lastPracticeDate : null,
     soundEnabled: typeof obj.soundEnabled === 'boolean' ? obj.soundEnabled : true,
     openings: normalizedOpenings,
-    enginePreferences: { rating, color, openingId },
+    enginePreferences: { engineId, rating, maiaRating, lc0ModelId, color, openingId },
   }
 }
 

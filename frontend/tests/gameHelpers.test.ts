@@ -2,9 +2,11 @@ import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import {
   applyUciMove,
+  buildPositionAtPly,
   createGameFromOpening,
   exportCleanPgn,
   formatMovePairs,
+  getCapturedMaterial,
   getGameStatus,
   getLegalDests,
   isPromotionMove,
@@ -77,5 +79,25 @@ describe('Chess game helpers', () => {
     const pgn = exportCleanPgn(chess, { white: 'Você', black: 'Stockfish 19 (1350)', result: '*' })
     expect(pgn).toContain('[Site "ebaTutor"]')
     expect(pgn).toContain('1. e4 c6 2. d4 d5')
+  })
+
+  it('computes captured pieces sorted by value and net material advantage', () => {
+    const history = ['e4', 'd5', 'exd5', 'Qxd5', 'Nc3', 'Qxd2+', 'Qxd2']
+    const mat = getCapturedMaterial(history)
+    expect(mat.capturedByWhite).toEqual(['q', 'p'])
+    expect(mat.capturedByBlack).toEqual(['p', 'p'])
+    expect(mat.whiteAdvantage).toBe(8)
+    expect(mat.blackAdvantage).toBe(0)
+  })
+
+  it('reconstructs board position at any historical ply cleanly', () => {
+    const history = ['e4', 'e5', 'Nf3', 'Nc6']
+    const ply0 = buildPositionAtPly(history, 0)
+    expect(ply0.chess.history()).toEqual([])
+    expect(ply0.lastMove).toBeUndefined()
+
+    const ply2 = buildPositionAtPly(history, 2)
+    expect(ply2.chess.history()).toEqual(['e4', 'e5'])
+    expect(ply2.lastMove).toEqual(['e7', 'e5'])
   })
 })
