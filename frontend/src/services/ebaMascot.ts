@@ -1,12 +1,19 @@
-export type EbaMood = 'goofy' | 'disturbed'
+export type EbaMood = 'goofy' | 'disappointed' | 'disturbed'
 
 export const EBA_AVATAR_URL: Record<EbaMood, string> = {
-  goofy: '/mascot/eba-happy.jpg',
-  disturbed: '/mascot/eba-disturbed.jpg',
+  goofy: '/mascot/eba-happy.png',
+  disappointed: '/mascot/eba-disappointed.png',
+  disturbed: '/mascot/eba-disturbed.png',
 }
 
 export function getEbaMood(errorCount: number): EbaMood {
-  return errorCount >= 2 ? 'disturbed' : 'goofy'
+  if (errorCount >= 3) {
+    return 'disturbed'
+  }
+  if (errorCount >= 1) {
+    return 'disappointed'
+  }
+  return 'goofy'
 }
 
 const GOOFY_WORD_REPLACEMENTS: Array<[string, string]> = [
@@ -104,6 +111,13 @@ export function getEbaDemoIntro(lineName: string): string {
   return `oi amigao!! eu sou o Eba e vo te insina a linha "${lineName}"!! clica em Proximo p ver o piao, o ponei e a ralinha trabalhando au au!!`
 }
 
+const DISAPPOINTED_LINES = [
+  'Você escorregou? Por favor, siga a minha aula.',
+  'Escorregou na peça? Por favor, olhe para a seta e siga a minha aula.',
+  'De novo? Por favor, acompanhe a minha aula com calma.',
+  'Hmm... eu sei que você consegue. Por favor, siga a minha aula direitinho.',
+]
+
 const DISTURBED_THREATS = [
   'Você está fazendo isso de propósito? Olhe para a seta e jogue corretamente.',
   'Você vai se arrepender disso no futuro. Não erre o próximo lance.',
@@ -112,12 +126,6 @@ const DISTURBED_THREATS = [
   'Eu estou tentando ser gentil, mas minha paciência acabou. Siga a seta imediatamente.',
   'Você realmente acredita que isso é uma brincadeira? Concentre-se agora.',
   'Mais um erro como esse e teremos uma conversa muito séria. Jogue o lance certo.',
-]
-
-const SINGLE_ERROR_GOOFY = [
-  'opa!! erro uma veis mas ta tudo bem hihi, segue a setinha do Eba ali no tabulero!',
-  'ihhh foi quase!! o ponei escorregou ne? olha a setinha larinja e tenta di novo au au!',
-  'sem plobema amigao!! td mundo erra, olha ali onde a seta ta apontando e manda ver!',
 ]
 
 const ZERO_ERROR_IDLE_GOOFY = [
@@ -144,9 +152,9 @@ export function getEbaPracticeMessage(params: {
     return { mood, text: DISTURBED_THREATS[idx] }
   }
 
-  if (params.errors === 1 && (params.lastEvent === 'wrong' || params.lastEvent === 'hint')) {
-    const idx = Math.abs(params.seed) % SINGLE_ERROR_GOOFY.length
-    return { mood: 'goofy', text: SINGLE_ERROR_GOOFY[idx] }
+  if (mood === 'disappointed') {
+    const idx = Math.abs(params.seed + params.errors - 1) % DISAPPOINTED_LINES.length
+    return { mood: 'disappointed', text: DISAPPOINTED_LINES[idx] }
   }
 
   if (!params.playerTurn) {
@@ -183,7 +191,7 @@ export function getEbaResultMessage(params: {
     }
   }
 
-  if (params.errors >= 2) {
+  if (params.errors >= 3) {
     return {
       mood: 'disturbed',
       text: `Você terminou com ${params.errors} erros. Repita esta linha agora e não me decepcione novamente.`,
@@ -191,7 +199,7 @@ export function getEbaResultMessage(params: {
   }
 
   return {
-    mood: 'goofy',
-    text: 'foi quase amigao!! teve so 1 errinho, bora tentar di novo q agr vai de primeira au au!!',
+    mood: 'disappointed',
+    text: `Você teve ${params.errors} ${params.errors === 1 ? 'erro' : 'erros'}. Você escorregou? Por favor, repita a linha e siga a minha aula.`,
   }
 }

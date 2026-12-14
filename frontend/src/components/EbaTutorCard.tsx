@@ -9,6 +9,12 @@ interface EbaTutorCardProps {
   onAction?: () => void
 }
 
+const MOOD_META: Record<EbaMood, { alt: string; tag: string }> = {
+  goofy: { alt: 'Eba tutor', tag: 'Tutor' },
+  disappointed: { alt: 'Eba desapontado', tag: 'Desapontado' },
+  disturbed: { alt: 'Eba perturbado', tag: 'Sem paciência' },
+}
+
 export function EbaTutorCard({
   mood,
   message,
@@ -17,31 +23,32 @@ export function EbaTutorCard({
   actionLabel,
   onAction,
 }: EbaTutorCardProps) {
-  const isDisturbed = mood === 'disturbed'
+  const meta = MOOD_META[mood]
   const cardClass = [
-    'eba-card',
-    compact ? 'eba-card--compact' : '',
-    isDisturbed ? 'eba-card--disturbed' : '',
+    'eba-stage',
+    compact ? 'eba-stage--compact' : '',
+    mood === 'disappointed' ? 'eba-stage--disappointed' : '',
+    mood === 'disturbed' ? 'eba-stage--disturbed' : '',
   ]
     .filter(Boolean)
     .join(' ')
 
   return (
     <div className={cardClass} data-eba-mood={mood}>
-      <img
-        className="eba-avatar"
-        src={EBA_AVATAR_URL[mood]}
-        alt={isDisturbed ? 'Eba perturbado' : 'Eba tutor'}
-        width={compact ? 48 : 64}
-        height={compact ? 48 : 64}
-      />
-      <div className="eba-body">
+      <div className="eba-figure">
+        <img
+          className="eba-avatar"
+          src={EBA_AVATAR_URL[mood]}
+          alt={meta.alt}
+          width={compact ? 68 : 104}
+          height={compact ? 76 : 114}
+        />
+      </div>
+      <div className="eba-bubble">
         <div className="eba-header">
           <div className="eba-identity">
             <span className="eba-name">Eba</span>
-            <span className="eba-state-tag">
-              {isDisturbed ? 'Sem paciência' : 'Tutor'}
-            </span>
+            <span className="eba-state-tag">{meta.tag}</span>
           </div>
           <div className="eba-header-right">
             {moveTag && <span className="theory-move-tag mono">{moveTag}</span>}

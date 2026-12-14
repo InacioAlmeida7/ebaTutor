@@ -9,14 +9,16 @@ import {
   toEbaGoofyText,
 } from '../src/services/ebaMascot'
 
-describe('Eba mascot personality & speech', () => {
-  it('switches mood to disturbed starting from 2 errors', () => {
+describe('Eba mascot 3-tier personality & transparent assets', () => {
+  it('progresses from goofy (0) to disappointed (1-2) to disturbed (>=3)', () => {
     expect(getEbaMood(0)).toBe('goofy')
-    expect(getEbaMood(1)).toBe('goofy')
-    expect(getEbaMood(2)).toBe('disturbed')
+    expect(getEbaMood(1)).toBe('disappointed')
+    expect(getEbaMood(2)).toBe('disappointed')
+    expect(getEbaMood(3)).toBe('disturbed')
     expect(getEbaMood(5)).toBe('disturbed')
-    expect(EBA_AVATAR_URL.goofy).toBe('/mascot/eba-happy.jpg')
-    expect(EBA_AVATAR_URL.disturbed).toBe('/mascot/eba-disturbed.jpg')
+    expect(EBA_AVATAR_URL.goofy).toBe('/mascot/eba-happy.png')
+    expect(EBA_AVATAR_URL.disappointed).toBe('/mascot/eba-disappointed.png')
+    expect(EBA_AVATAR_URL.disturbed).toBe('/mascot/eba-disturbed.png')
   })
 
   it('translates chess terms into silly dog-speak without breaking square names', () => {
@@ -53,20 +55,36 @@ describe('Eba mascot personality & speech', () => {
     expect(seen.size).toBe(6)
   })
 
-  it('keeps goofy tone on 0–1 errors and switches to serious threats on >= 2 errors', () => {
-    const oneError = getEbaPracticeMessage({
+  it('shows disappointed on 1-2 errors and disturbed threats starting at 3 errors', () => {
+    const idleGoofy = getEbaPracticeMessage({
+      errors: 0,
+      lastEvent: 'idle',
+      playerTurn: true,
+      seed: 0,
+    })
+    expect(idleGoofy.mood).toBe('goofy')
+
+    const firstError = getEbaPracticeMessage({
       errors: 1,
       lastEvent: 'wrong',
       playerTurn: true,
       seed: 0,
     })
-    expect(oneError.mood).toBe('goofy')
-    expect(oneError.text.toLowerCase()).toMatch(/au au|hihi|ponei|setinha/)
+    expect(firstError.mood).toBe('disappointed')
+    expect(firstError.text).toBe('Você escorregou? Por favor, siga a minha aula.')
+
+    const secondError = getEbaPracticeMessage({
+      errors: 2,
+      lastEvent: 'wrong',
+      playerTurn: true,
+      seed: 1,
+    })
+    expect(secondError.mood).toBe('disappointed')
 
     const threats = new Set<string>()
     for (let s = 0; s < 7; s += 1) {
       const serious = getEbaPracticeMessage({
-        errors: 2,
+        errors: 3,
         lastEvent: 'wrong',
         playerTurn: true,
         seed: s,
@@ -78,13 +96,15 @@ describe('Eba mascot personality & speech', () => {
     expect(threats.size).toBe(7)
   })
 
-  it('matches result tone to error count', () => {
+  it('matches result tone across goofy (0), disappointed (1-2), and disturbed (3+)', () => {
     expect(
       getEbaResultMessage({ passed: true, errors: 0, unlockedNewLine: true }).mood,
     ).toBe('goofy')
-    expect(
-      getEbaResultMessage({ passed: false, errors: 1, unlockedNewLine: false }).mood,
-    ).toBe('goofy')
+
+    const mild = getEbaResultMessage({ passed: false, errors: 2, unlockedNewLine: false })
+    expect(mild.mood).toBe('disappointed')
+    expect(mild.text).toContain('Você escorregou?')
+
     const badResult = getEbaResultMessage({ passed: false, errors: 3, unlockedNewLine: false })
     expect(badResult.mood).toBe('disturbed')
     expect(badResult.text).toContain('3 erros')

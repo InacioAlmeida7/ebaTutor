@@ -251,7 +251,7 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
       setShowHintArrow(true)
       setPracticeErrors((prev) => prev + 1)
       setLastPracticeEvent('hint')
-      setSpeechSeed((n) => n + 1)
+      setSpeechSeed((n) => (practiceErrors === 0 ? 0 : n + 1))
     }
   }
 
@@ -294,7 +294,7 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
       playChessSound('error')
       setPracticeErrors((prev) => prev + 1)
       setLastPracticeEvent('wrong')
-      setSpeechSeed((n) => n + 1)
+      setSpeechSeed((n) => (practiceErrors === 0 ? 0 : n + 1))
       setShowHintArrow(true)
       setPracticeMessage('Lance incorreto — siga a seta no tabuleiro.')
       setBoardSyncNonce((n) => n + 1)
@@ -414,77 +414,26 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
       </div>
 
       <div className="panel-column">
-        <div className="panel">
-          <h1 className="section-heading" style={{ fontSize: '1.25rem' }}>
-            Treino de aberturas
-          </h1>
-
-          <div className="segmented" role="group" aria-label="Escolher abertura">
-            {OPENINGS.map((op) => (
-              <button
-                key={op.id}
-                type="button"
-                className="segmented-btn"
-                aria-pressed={op.id === opening.id}
-                onClick={() => handleSelectOpening(op.id)}
-              >
-                {op.name.replace('Abertura ', '').replace('Defesa ', '')}
-              </button>
-            ))}
+        <div className="panel panel-tutor">
+          <div className="learn-top-header">
+            <h1 className="section-heading" style={{ fontSize: '1.2rem' }}>
+              Treino de aberturas
+            </h1>
+            <div className="segmented" role="group" aria-label="Escolher abertura">
+              {OPENINGS.map((op) => (
+                <button
+                  key={op.id}
+                  type="button"
+                  className="segmented-btn"
+                  aria-pressed={op.id === opening.id}
+                  onClick={() => handleSelectOpening(op.id)}
+                >
+                  {op.name.replace('Abertura ', '').replace('Defesa ', '')}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <p className="muted-text">{opening.description}</p>
-
-          <div className="line-list" role="list" aria-label="Linhas da abertura">
-            {opening.lines.map((line, index) => {
-              const unlocked = index < (opProgress?.unlockedCount ?? 1)
-              const accessibleToday = isLineAccessibleToday(progress, opening, line.id)
-              const reviewedToday = dailyState.reviewedTodayIds.includes(line.id)
-              const mastered = opProgress?.masteredLineIds.includes(line.id) ?? false
-              const isCurrent = line.id === activeLine.id
-
-              let statusLabel = 'Pendente hoje'
-              if (!unlocked) {
-                statusLabel = 'Bloqueada'
-              } else if (!accessibleToday) {
-                statusLabel = 'Revise anteriores'
-              } else if (reviewedToday) {
-                statusLabel = 'Revisada hoje'
-              } else if (mastered) {
-                statusLabel = 'Revisar hoje'
-              }
-
-              return (
-                <div key={line.id} role="listitem">
-                  <button
-                    type="button"
-                    className="line-item"
-                    aria-current={isCurrent ? 'true' : undefined}
-                    disabled={!accessibleToday}
-                    onClick={() => handleSelectLine(line)}
-                  >
-                    <div className="line-item-main">
-                      <span className="line-item-title">
-                        {index + 1}. {line.name}
-                      </span>
-                      <span className="line-item-moves mono">{formatLinePreview(line)}</span>
-                    </div>
-                    <span className="line-item-status">
-                      {!accessibleToday ? (
-                        <LockIcon size={14} />
-                      ) : reviewedToday ? (
-                        <CheckIcon size={14} />
-                      ) : null}
-                      <span>{statusLabel}</span>
-                    </span>
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-
-        <div className="panel">
           <h2 className="panel-heading">{activeLine.name}</h2>
 
           {phase === 'demo' && (
@@ -666,6 +615,63 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
               </div>
             </>
           )}
+        </div>
+
+        <div className="panel panel-lines">
+          <div className="learn-lines-header">
+            <h2 className="panel-heading">
+              Variantes ({opProgress?.unlockedCount ?? 1}/{opening.lines.length})
+            </h2>
+            <span className="muted-text">{opening.description}</span>
+          </div>
+
+          <div className="line-list line-list--compact" role="list" aria-label="Linhas da abertura">
+            {opening.lines.map((line, index) => {
+              const unlocked = index < (opProgress?.unlockedCount ?? 1)
+              const accessibleToday = isLineAccessibleToday(progress, opening, line.id)
+              const reviewedToday = dailyState.reviewedTodayIds.includes(line.id)
+              const mastered = opProgress?.masteredLineIds.includes(line.id) ?? false
+              const isCurrent = line.id === activeLine.id
+
+              let statusLabel = 'Pendente hoje'
+              if (!unlocked) {
+                statusLabel = 'Bloqueada'
+              } else if (!accessibleToday) {
+                statusLabel = 'Revise anteriores'
+              } else if (reviewedToday) {
+                statusLabel = 'Revisada hoje'
+              } else if (mastered) {
+                statusLabel = 'Revisar hoje'
+              }
+
+              return (
+                <div key={line.id} role="listitem">
+                  <button
+                    type="button"
+                    className="line-item"
+                    aria-current={isCurrent ? 'true' : undefined}
+                    disabled={!accessibleToday}
+                    onClick={() => handleSelectLine(line)}
+                  >
+                    <div className="line-item-main">
+                      <span className="line-item-title">
+                        {index + 1}. {line.name}
+                      </span>
+                      <span className="line-item-moves mono">{formatLinePreview(line)}</span>
+                    </div>
+                    <span className="line-item-status">
+                      {!accessibleToday ? (
+                        <LockIcon size={14} />
+                      ) : reviewedToday ? (
+                        <CheckIcon size={14} />
+                      ) : null}
+                      <span>{statusLabel}</span>
+                    </span>
+                  </button>
+                </div>
+              )
+            })}
+          </div>
         </div>
       </div>
     </section>

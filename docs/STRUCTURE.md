@@ -18,7 +18,7 @@
 │   ├── vercel.json
 │   ├── .oxlintrc.json
 │   ├── public/
-│   │   ├── mascot/           # eba-happy.jpg e eba-disturbed.jpg (mascote Eba)
+│   │   ├── mascot/           # eba-happy.png, eba-disappointed.png, eba-disturbed.png (PNGs transparentes)
 │   │   ├── pieces/maestro/   # 12 SVGs das peças Maestro (wP..bK)
 │   │   ├── sounds/           # Move.mp3, Capture.mp3, Error.mp3, Victory.mp3
 │   │   └── engine/           # stockfish-19-lite-single.js e .wasm
@@ -27,7 +27,7 @@
 │   │   ├── App.tsx           # shell, barra superior/lateral e navegação
 │   │   ├── components/
 │   │   │   ├── ChessBoard.tsx            # wrapper Chessground + promoção
-│   │   │   ├── EbaTutorCard.tsx          # cartão do mascote Eba (bobo / perturbado)
+│   │   │   ├── EbaTutorCard.tsx          # palco do mascote Eba (bobo / desapontado / perturbado) + balão de fala
 │   │   │   ├── EvalBar.tsx               # barra de avaliação da posição
 │   │   │   ├── EngineDownloadDialog.tsx  # modal nativo de download/cache
 │   │   │   ├── AboutDialog.tsx           # modal nativo de créditos/licenças
@@ -53,7 +53,7 @@
 │   │   │   └── index.ts              # Italiana, Escocesa e Caro-Kann
 │   │   ├── services/
 │   │   │   ├── chessHelpers.ts       # lances legais, promoção, status, PGN
-│   │   │   ├── ebaMascot.ts          # personalidade dupla e falas do mascote Eba
+│   │   │   ├── ebaMascot.ts          # 3 personalidades e falas do mascote Eba
 │   │   │   ├── gameReview.ts         # classificação pós-partida e conversão UCI→SAN
 │   │   │   ├── progressService.ts    # revisão diária, desbloqueio e streak
 │   │   │   └── soundService.ts       # áudio Web Audio API (movimento, captura, cheque, mate, roque)

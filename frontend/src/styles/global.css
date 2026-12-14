@@ -209,11 +209,14 @@ dialog.modal-dialog[open] {
 }
 
 .brand-mascot {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: bottom center;
+  background: var(--bg-surface-hover);
   border: 1px solid var(--border-strong);
+  padding: 2px 2px 0;
   flex-shrink: 0;
   display: block;
 }
@@ -603,10 +606,28 @@ dialog.modal-dialog[open] {
 }
 
 /* Learn page */
+.learn-top-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.learn-lines-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .line-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.line-list--compact {
+  max-height: 210px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .line-item {
@@ -690,52 +711,93 @@ dialog.modal-dialog[open] {
   color: var(--text-primary);
 }
 
-/* Eba Mascot Tutor */
-.eba-card {
+/* Eba Mascot Tutor (Chess.com-style left portrait resting on bottom frame + speech bubble) */
+.eba-stage {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 12px 12px 0 8px;
   background: var(--bg-recessed);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }
 
-.eba-card--compact {
-  padding: 10px 12px;
-  align-items: center;
+.eba-stage--compact {
+  padding: 10px 12px 0 8px;
+  gap: 10px;
 }
 
-.eba-card--disturbed {
+.eba-stage--disappointed {
+  background: rgba(176, 125, 32, 0.11);
+  border-color: rgba(240, 179, 74, 0.45);
+}
+
+.eba-stage--disturbed {
   background: rgba(168, 36, 36, 0.14);
   border-color: rgba(224, 92, 92, 0.55);
 }
 
-.eba-avatar {
-  width: 64px;
-  height: 64px;
-  border-radius: var(--radius-md);
-  object-fit: cover;
-  border: 1px solid var(--border-strong);
+.eba-figure {
   flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  line-height: 0;
+}
+
+.eba-avatar {
+  width: 104px;
+  height: 114px;
+  object-fit: contain;
+  object-position: bottom center;
   display: block;
 }
 
-.eba-card--compact .eba-avatar {
-  width: 48px;
-  height: 48px;
+.eba-stage--compact .eba-avatar {
+  width: 68px;
+  height: 76px;
 }
 
-.eba-card--disturbed .eba-avatar {
-  border-color: rgba(224, 92, 92, 0.65);
-}
-
-.eba-body {
+.eba-bubble {
+  position: relative;
   flex: 1;
   min-width: 0;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
+}
+
+.eba-bubble::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  bottom: 16px;
+  width: 10px;
+  height: 10px;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  transform: rotate(45deg);
+}
+
+.eba-stage--compact .eba-bubble {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+}
+
+.eba-stage--disappointed .eba-bubble,
+.eba-stage--disappointed .eba-bubble::before {
+  border-color: rgba(240, 179, 74, 0.45);
+}
+
+.eba-stage--disturbed .eba-bubble,
+.eba-stage--disturbed .eba-bubble::before {
+  background: rgba(66, 22, 22, 0.85);
+  border-color: rgba(224, 92, 92, 0.55);
 }
 
 .eba-header {
@@ -759,18 +821,24 @@ dialog.modal-dialog[open] {
 }
 
 .eba-state-tag {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 600;
   padding: 1px 7px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  background: var(--bg-recessed);
   color: var(--text-secondary);
 }
 
-.eba-card--disturbed .eba-state-tag {
+.eba-stage--disappointed .eba-state-tag {
+  border-color: rgba(240, 179, 74, 0.5);
+  background: rgba(176, 125, 32, 0.22);
+  color: #f9dfb0;
+}
+
+.eba-stage--disturbed .eba-state-tag {
   border-color: rgba(224, 92, 92, 0.55);
-  background: rgba(168, 36, 36, 0.25);
+  background: rgba(168, 36, 36, 0.35);
   color: #ffc8c8;
 }
 
@@ -793,7 +861,7 @@ dialog.modal-dialog[open] {
   color: var(--text-primary);
 }
 
-.eba-card--disturbed .eba-text {
+.eba-stage--disturbed .eba-text {
   color: #ffdada;
   font-weight: 600;
 }

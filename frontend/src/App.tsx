@@ -73,7 +73,7 @@ export function App() {
             onClick={() => setView('home')}
           >
             <img
-              src="/mascot/eba-happy.jpg"
+              src="/mascot/eba-happy.png"
               alt=""
               className="brand-mascot"
               width={28}
