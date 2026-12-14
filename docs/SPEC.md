@@ -1,0 +1,35 @@
+# Especificação — ebaTutor (MVP)
+
+App web gratuito, não comercial, para **treinar aberturas diariamente** e **jogar contra o Stockfish**.
+
+## Visual (fixo)
+- Peças **Maestro** (Lichess, CC BY-SA 4.0 — creditar na página "Sobre").
+- Tabuleiro verde (claro `#EEEED2`, escuro `#769656`), destaque do último lance.
+
+## Modo Jogar
+- Engine: **Stockfish WASM** no navegador (Web Worker). Maia fica para depois.
+- Nível por rating (`UCI_LimitStrength` + `UCI_Elo`, ~1350–3190); abaixo disso, `Skill Level` 0–20.
+- Aviso na primeira vez: download da engine, guardada no cache do navegador.
+- Escolha de cor (brancas/pretas/aleatório), início padrão ou a partir de uma abertura.
+- Desfazer, desistir, nova partida, exportar PGN.
+
+## Modo Aprender
+Aberturas iniciais: **Italiana** (brancas), **Escocesa** (brancas), **Caro-Kann** (pretas).
+
+- Cada abertura = lista ordenada de **linhas**. 1 lição = 1 linha.
+- Linha 1 é a principal curta; próximas linhas são desvios por respostas diferentes do adversário.
+  - Italiana L1: 1.e4 e5 2.Nf3 Nc6 3.Bc4
+  - Escocesa L1: 1.e4 e5 2.Nf3 Nc6 3.d4
+  - Caro-Kann L1: 1.e4 c6 2.d4 d5
+- Fluxo: primeira vez → demonstração lance a lance com comentário; depois o usuário repete.
+- Treino: usuário joga seus lances, app responde pelo adversário. Erro → lance desfeito + dica (seta).
+- **Regra diária:** sempre começa pela linha 1 e revisa todas as já liberadas, em ordem.
+- **Liberação:** 0 erros → próxima linha liberada. ≥1 erro → repete a linha até acertar sem erros.
+- Progresso: linhas dominadas, sequência de dias, último treino.
+
+## Persistência
+- Fase 1: `localStorage` no navegador.
+- Fase 2: conta de usuário via API C# (progresso sincronizado).
+
+## Fora do MVP
+Maia Chess, mais aberturas, temas/peças customizáveis, análise pós-jogo.

@@ -1,0 +1,6 @@
+@EbaTutor.Api_HostAddress = http://localhost:5149
+
+GET {{EbaTutor.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
