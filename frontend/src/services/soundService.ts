@@ -5,15 +5,19 @@ export type ChessSoundKind =
   | 'check'
   | 'checkmate'
   | 'victory'
+  | 'defeat'
+  | 'restart'
   | 'error'
 
-type BufferKey = 'move' | 'capture' | 'error' | 'victory'
+type BufferKey = 'move' | 'capture' | 'error' | 'victory' | 'defeat' | 'restart'
 
 const SOUND_URLS: Record<BufferKey, string> = {
   move: '/sounds/Move.mp3',
   capture: '/sounds/Capture.mp3',
   error: '/sounds/Error.mp3',
   victory: '/sounds/Victory.mp3',
+  defeat: '/sounds/Defeat.mp3',
+  restart: '/sounds/Restart.mp3',
 }
 
 let soundEnabled = true
@@ -117,6 +121,8 @@ export function preloadSounds(): void {
   void loadBuffer(ctx, 'capture')
   void loadBuffer(ctx, 'error')
   void loadBuffer(ctx, 'victory')
+  void loadBuffer(ctx, 'defeat')
+  void loadBuffer(ctx, 'restart')
 }
 
 export function unlockAudio(): void {
@@ -236,6 +242,25 @@ function dispatchSound(
     return
   }
 
+  if (kind === 'defeat') {
+    if (baseBuf) {
+      playBuffer(ctx, baseBuf, 0, 1, 0.9)
+    } else {
+      playTone(ctx, 311.13, 0.35, 0.15, 0.02, 'sawtooth', 196)
+      playTone(ctx, 220, 0.45, 0.14, 0.18, 'triangle', 130)
+    }
+    return
+  }
+
+  if (kind === 'restart') {
+    if (baseBuf) {
+      playBuffer(ctx, baseBuf, 0, 1, 0.85)
+    } else {
+      playTone(ctx, 392, 0.12, 0.14, 0.01, 'triangle', 523.25)
+    }
+    return
+  }
+
   if (kind === 'checkmate') {
     if (baseBuf) {
       playBuffer(ctx, baseBuf, 0, 1, 0.85)
@@ -265,9 +290,13 @@ export function playChessSound(
       ? 'error'
       : kind === 'victory'
         ? 'victory'
-        : kind === 'capture' || options?.isCapture
-          ? 'capture'
-          : 'move'
+        : kind === 'defeat'
+          ? 'defeat'
+          : kind === 'restart'
+            ? 'restart'
+            : kind === 'capture' || options?.isCapture
+              ? 'capture'
+              : 'move'
 
   const cached = bufferCache.get(bufferKey)
   if (ctx.state === 'running' && cached) {

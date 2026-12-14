@@ -586,7 +586,10 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => resetSession('practice')}
+                  onClick={() => {
+                    playChessSound('restart')
+                    resetSession('practice')
+                  }}
                 >
                   <RefreshCwIcon size={16} />
                   Recomeçar

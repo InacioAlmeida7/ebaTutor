@@ -410,14 +410,18 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
           setEngineThinking(false)
           return
         }
-        playChessSound(
-          classifyMoveSound(
-            applied,
-            chessRef.current.isCheckmate(),
-            chessRef.current.inCheck(),
-          ),
-          { isCapture: Boolean(applied.captured) },
-        )
+        if (chessRef.current.isCheckmate()) {
+          playChessSound('defeat')
+        } else {
+          playChessSound(
+            classifyMoveSound(
+              applied,
+              false,
+              chessRef.current.inCheck(),
+            ),
+            { isCapture: Boolean(applied.captured) },
+          )
+        }
         syncFromChess([applied.from, applied.to])
         setEngineThinking(false)
 
@@ -842,6 +846,7 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
   }
 
   function handleReturnToSetup() {
+    playChessSound('restart')
     gameIdRef.current += 1
     evalTokenRef.current += 1
     reviewRunIdRef.current += 1

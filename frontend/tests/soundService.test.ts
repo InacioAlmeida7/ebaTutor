@@ -107,13 +107,17 @@ describe('Chess sound classification & toggle', () => {
         ok: true,
         arrayBuffer: async () =>
           new ArrayBuffer(
-            url.includes('Victory')
-              ? 36813
-              : url.includes('Capture')
-                ? 3432
-                : url.includes('Error')
-                  ? 1689
-                  : 2547,
+            url.includes('Defeat')
+              ? 39141
+              : url.includes('Restart')
+                ? 35181
+                : url.includes('Victory')
+                  ? 36813
+                  : url.includes('Capture')
+                    ? 3432
+                    : url.includes('Error')
+                      ? 1689
+                      : 2547,
           ),
       })),
     )
@@ -124,10 +128,14 @@ describe('Chess sound classification & toggle', () => {
     playChessSound('move')
     playChessSound('capture', { isCapture: true })
     playChessSound('victory')
+    playChessSound('defeat')
+    playChessSound('restart')
 
-    expect(playedSources).toHaveLength(3)
+    expect(playedSources).toHaveLength(5)
     expect((playedSources[0].buffer as { byteLength: number }).byteLength).toBe(2547)
     expect((playedSources[1].buffer as { byteLength: number }).byteLength).toBe(3432)
     expect((playedSources[2].buffer as { byteLength: number }).byteLength).toBe(36813)
+    expect((playedSources[3].buffer as { byteLength: number }).byteLength).toBe(39141)
+    expect((playedSources[4].buffer as { byteLength: number }).byteLength).toBe(35181)
   })
 })

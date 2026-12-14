@@ -20,7 +20,7 @@
 │   ├── public/
 │   │   ├── mascot/           # eba-happy.png, eba-disappointed.png, eba-disturbed.png (PNGs transparentes)
 │   │   ├── pieces/maestro/   # 12 SVGs das peças Maestro (wP..bK)
-│   │   ├── sounds/           # Move.mp3, Capture.mp3, Error.mp3, Victory.mp3
+│   │   ├── sounds/           # Move.mp3, Capture.mp3, Error.mp3, Victory.mp3, Defeat.mp3, Restart.mp3
 │   │   └── engine/           # stockfish-19-lite-single.js e .wasm
 │   ├── src/
 │   │   ├── main.tsx          # entrada React + CSS globais

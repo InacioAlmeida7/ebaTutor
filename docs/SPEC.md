@@ -5,7 +5,7 @@ App web gratuito, não comercial, para **treinar aberturas diariamente** e **jog
 ## Visual (fixo)
 - Mascote e ícone do site: **Eba** (`/mascot/eba-happy.png`, `/mascot/eba-disappointed.png` e `/mascot/eba-disturbed.png` em PNG transparente apoiado na moldura), presente no cabeçalho, na página inicial e no topo do modo Aprender (bobo com 0 erros, desapontado com 1–2 erros e perturbado a partir do 3º erro).
 - Peças **Maestro** (Lichess, CC BY-SA 4.0 — creditar na página "Sobre").
-- Tabuleiro verde grande (claro `#EEEED2`, escuro `#769656`), destaque do último lance, animação suave (300 ms), setas/círculos com botão direito e áudio para lance, captura, roque, cheque, xeque-mate, erro e vitória (`Victory.mp3` ao dar xeque-mate no oponente), com botão Som/Mudo.
+- Tabuleiro verde grande (claro `#EEEED2`, escuro `#769656`), destaque do último lance, animação suave (300 ms), setas/círculos com botão direito e áudio para lance, captura, roque, cheque, xeque-mate, erro, vitória (`Victory.mp3` ao dar xeque-mate no oponente), derrota (`Defeat.mp3` ao sofrer xeque-mate) e reinício (`Restart.mp3` ao clicar em Nova partida / Recomeçar), com botão Som/Mudo.
 - No modo Jogar em telas desktop, o menu fica na lateral esquerda para dar mais espaço ao tabuleiro.
 
 ## Modo Jogar
