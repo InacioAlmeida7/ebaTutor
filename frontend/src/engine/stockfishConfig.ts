@@ -3,6 +3,15 @@ export const STOCKFISH_WASM_URL = '/engine/stockfish-19-lite-single.wasm'
 export const STOCKFISH_CACHE_NAME = 'ebatutor-stockfish-v1'
 export const STOCKFISH_CACHED_FLAG_KEY = 'ebatutor_stockfish_cached_v1'
 export const STOCKFISH_TOTAL_BYTES = 28360 + 1845971
+export const ENGINE_MIN_THINK_MS = 1300
+
+export function getRemainingEngineDelayMs(
+  elapsedMs: number,
+  minDelayMs: number = ENGINE_MIN_THINK_MS,
+): number {
+  const safeElapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0
+  return Math.max(0, Math.round(minDelayMs - safeElapsed))
+}
 
 export const RATING_PRESETS = [
   { rating: 900, label: 'Iniciante' },

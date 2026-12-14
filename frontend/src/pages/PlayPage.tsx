@@ -18,6 +18,7 @@ import type { PlayerColor } from '../data/openings/types'
 import { isStockfishCached } from '../engine/stockfishCache'
 import { StockfishClient } from '../engine/stockfishClient'
 import {
+  getRemainingEngineDelayMs,
   getStrengthDescription,
   RATING_PRESETS,
   STOCKFISH_TOTAL_BYTES,
@@ -77,6 +78,14 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
   const stockfishRef = useRef<StockfishClient | null>(null)
   const ratingRef = useRef<number>(rating)
   const copyTimerRef = useRef<number | null>(null)
+  const engineDelayTimerRef = useRef<number | null>(null)
+
+  const clearEngineDelay = useCallback(() => {
+    if (engineDelayTimerRef.current !== null) {
+      window.clearTimeout(engineDelayTimerRef.current)
+      engineDelayTimerRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
     ratingRef.current = rating
@@ -96,13 +105,14 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
 
   useEffect(() => {
     return () => {
+      clearEngineDelay()
       stockfishRef.current?.dispose()
       stockfishRef.current = null
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current)
       }
     }
-  }, [])
+  }, [clearEngineDelay])
 
   function persistPrefs(
     nextRating: number,
@@ -133,8 +143,10 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
 
   const requestEngineMove = useCallback(
     async (expectedGameId: number, expectedPly: number, currentFen: string) => {
+      clearEngineDelay()
       setEngineError(null)
       setEngineThinking(true)
+      const startedAt = performance.now()
       try {
         const client = getOrCreateClient()
         const uci = await client.getBestMove(currentFen, ratingRef.current)
@@ -148,6 +160,23 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
           setEngineThinking(false)
           return
         }
+
+        const remainingMs = getRemainingEngineDelayMs(performance.now() - startedAt)
+        if (remainingMs > 0) {
+          await new Promise<void>((resolve) => {
+            engineDelayTimerRef.current = window.setTimeout(() => {
+              engineDelayTimerRef.current = null
+              resolve()
+            }, remainingMs)
+          })
+          if (
+            gameIdRef.current !== expectedGameId ||
+            chessRef.current.history().length !== expectedPly
+          ) {
+            return
+          }
+        }
+
         const applied = applyUciMove(chessRef.current, uci)
         if (!applied) {
           setEngineError('A engine retornou um lance inválido.')
@@ -174,11 +203,12 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         )
       }
     },
-    [syncFromChess],
+    [clearEngineDelay, syncFromChess],
   )
 
   const startNewGame = useCallback(async () => {
     preloadSounds()
+    clearEngineDelay()
     setEngineError(null)
     setEngineThinking(false)
     setPendingPromotion(null)
@@ -215,7 +245,7 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     if (!status.isOver && initialTurn !== resolvedColor) {
       void requestEngineMove(nextId, chess.history().length, chess.fen())
     }
-  }, [colorChoice, openingChoice, requestEngineMove, syncFromChess])
+  }, [clearEngineDelay, colorChoice, openingChoice, requestEngineMove, syncFromChess])
 
   function handleStartClick() {
     if (!isCached) {
@@ -286,6 +316,7 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     }
 
     gameIdRef.current += 1
+    clearEngineDelay()
     stockfishRef.current?.stopSearch()
     setPendingPromotion(null)
     setEngineError(null)
@@ -311,6 +342,7 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
       return
     }
     gameIdRef.current += 1
+    clearEngineDelay()
     stockfishRef.current?.stopSearch()
     setEngineThinking(false)
     setResignedBy(playerColor)

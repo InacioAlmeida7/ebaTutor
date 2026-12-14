@@ -9,6 +9,7 @@ App web gratuito, não comercial, para **treinar aberturas diariamente** e **jog
 ## Modo Jogar
 - Engine: **Stockfish WASM** no navegador (Web Worker). Maia fica para depois.
 - Nível por rating (`UCI_LimitStrength` + `UCI_Elo`, ~1350–3190); abaixo disso, `Skill Level` 0–20.
+- Atraso mínimo de **1,3s** antes de cada lance da engine (independentemente do nível) para preservar a fluidez das animações.
 - Aviso na primeira vez: download da engine, guardada no cache do navegador.
 - Escolha de cor (brancas/pretas/aleatório), início padrão ou a partir de uma abertura.
 - Desfazer, desistir, nova partida, exportar PGN.

@@ -3,6 +3,8 @@ import {
   buildGoCommand,
   buildStrengthCommands,
   clampRating,
+  ENGINE_MIN_THINK_MS,
+  getRemainingEngineDelayMs,
   getStrengthDescription,
   parseBestMove,
 } from '../src/engine/stockfishConfig'
@@ -38,5 +40,14 @@ describe('Stockfish UCI config & response parsing', () => {
     expect(parseBestMove('bestmove e7e8q')).toBe('e7e8q')
     expect(parseBestMove('bestmove (none)')).toBeNull()
     expect(parseBestMove('info depth 10 score cp 24')).toBeNull()
+  })
+
+  it('enforces a minimum 1.3s delay before engine replies', () => {
+    expect(ENGINE_MIN_THINK_MS).toBe(1300)
+    expect(getRemainingEngineDelayMs(5)).toBe(1295)
+    expect(getRemainingEngineDelayMs(500)).toBe(800)
+    expect(getRemainingEngineDelayMs(1300)).toBe(0)
+    expect(getRemainingEngineDelayMs(2000)).toBe(0)
+    expect(getRemainingEngineDelayMs(-50)).toBe(1300)
   })
 })
