@@ -208,6 +208,16 @@ dialog.modal-dialog[open] {
   color: var(--accent-primary);
 }
 
+.brand-mascot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+  display: block;
+}
+
 .nav-links {
   display: flex;
   align-items: center;
@@ -678,6 +688,114 @@ dialog.modal-dialog[open] {
   margin: 0;
   font-size: 0.92rem;
   color: var(--text-primary);
+}
+
+/* Eba Mascot Tutor */
+.eba-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.eba-card--compact {
+  padding: 10px 12px;
+  align-items: center;
+}
+
+.eba-card--disturbed {
+  background: rgba(168, 36, 36, 0.14);
+  border-color: rgba(224, 92, 92, 0.55);
+}
+
+.eba-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  border: 1px solid var(--border-strong);
+  flex-shrink: 0;
+  display: block;
+}
+
+.eba-card--compact .eba-avatar {
+  width: 48px;
+  height: 48px;
+}
+
+.eba-card--disturbed .eba-avatar {
+  border-color: rgba(224, 92, 92, 0.65);
+}
+
+.eba-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.eba-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.eba-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.eba-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.eba-state-tag {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+
+.eba-card--disturbed .eba-state-tag {
+  border-color: rgba(224, 92, 92, 0.55);
+  background: rgba(168, 36, 36, 0.25);
+  color: #ffc8c8;
+}
+
+.eba-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eba-alt-btn {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 0.78rem;
+}
+
+.eba-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.eba-card--disturbed .eba-text {
+  color: #ffdada;
+  font-weight: 600;
 }
 
 /* Play page */

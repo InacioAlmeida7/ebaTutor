@@ -3,6 +3,7 @@ import { Chess } from 'chess.js'
 import type { DrawShape } from 'chessground/draw'
 import type { Key } from 'chessground/types'
 import { ChessBoard } from '../components/ChessBoard'
+import { EbaTutorCard } from '../components/EbaTutorCard'
 import {
   AlertCircleIcon,
   BookOpenIcon,
@@ -17,6 +18,12 @@ import {
 import { getOpeningById, OPENINGS } from '../data/openings'
 import type { OpeningDefinition, OpeningLine, PlayerColor } from '../data/openings/types'
 import { getLegalDests } from '../services/chessHelpers'
+import {
+  getEbaDemoIntro,
+  getEbaMoveExplanation,
+  getEbaPracticeMessage,
+  getEbaResultMessage,
+} from '../services/ebaMascot'
 import {
   completeLinePractice,
   getOpeningDailyState,
@@ -105,6 +112,8 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
   )
   const [practicePly, setPracticePly] = useState<number>(0)
   const [practiceErrors, setPracticeErrors] = useState<number>(0)
+  const [lastPracticeEvent, setLastPracticeEvent] = useState<'idle' | 'correct' | 'wrong' | 'hint'>('idle')
+  const [speechSeed, setSpeechSeed] = useState<number>(0)
   const [practiceAttemptId, setPracticeAttemptId] = useState<number>(0)
   const [boardSyncNonce, setBoardSyncNonce] = useState<number>(0)
   const [practiceMessage, setPracticeMessage] = useState<string | null>(null)
@@ -138,6 +147,8 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
     setDemoStep(line.moves.length > 0 ? 1 : 0)
     setPracticePly(0)
     setPracticeErrors(0)
+    setLastPracticeEvent('idle')
+    setSpeechSeed(0)
     setPracticeAttemptId((n) => n + 1)
     setBoardSyncNonce((n) => n + 1)
     setPracticeMessage(null)
@@ -239,6 +250,8 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
       playChessSound('error')
       setShowHintArrow(true)
       setPracticeErrors((prev) => prev + 1)
+      setLastPracticeEvent('hint')
+      setSpeechSeed((n) => n + 1)
     }
   }
 
@@ -270,6 +283,8 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
       )
       setPracticeMessage(null)
       setShowHintArrow(false)
+      setLastPracticeEvent('correct')
+      setSpeechSeed((n) => n + 1)
       const nextPly = practicePly + 1
       setPracticePly(nextPly)
       if (nextPly >= activeLine.moves.length) {
@@ -278,6 +293,8 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
     } else {
       playChessSound('error')
       setPracticeErrors((prev) => prev + 1)
+      setLastPracticeEvent('wrong')
+      setSpeechSeed((n) => n + 1)
       setShowHintArrow(true)
       setPracticeMessage('Lance incorreto — siga a seta no tabuleiro.')
       setBoardSyncNonce((n) => n + 1)
@@ -333,6 +350,35 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
     const updatedDaily = getOpeningDailyState(progress, opening)
     return opening.lines.find((l) => l.id === updatedDaily.recommendedLineId) ?? null
   }, [progress, opening])
+
+  const demoMoveTag = currentDemoMove
+    ? `${currentDemoMoveNumber}${currentDemoMoveIsWhite ? '.' : '...'} ${currentDemoMove.san}`
+    : 'Início'
+
+  const ebaDemoMessage = currentDemoMove
+    ? getEbaMoveExplanation({
+        san: currentDemoMove.san,
+        comment: currentDemoMove.comment,
+        plyIndex: demoStep - 1,
+        lineId: activeLine.id,
+        variationOffset: speechSeed,
+      })
+    : getEbaDemoIntro(activeLine.name)
+
+  const ebaPractice = getEbaPracticeMessage({
+    errors: practiceErrors,
+    lastEvent: lastPracticeEvent,
+    playerTurn: playerTurnNow,
+    seed: speechSeed,
+  })
+
+  const ebaResult = resultSummary
+    ? getEbaResultMessage({
+        passed: resultSummary.passed,
+        errors: resultSummary.errors,
+        unlockedNewLine: Boolean(resultSummary.unlockedNewLineId),
+      })
+    : null
 
   return (
     <section className="workspace-grid workspace-learn" aria-label="Modo Aprender">
@@ -443,18 +489,13 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
 
           {phase === 'demo' && (
             <>
-              <div className="theory-box">
-                <span className="theory-move-tag mono">
-                  {currentDemoMove
-                    ? `${currentDemoMoveNumber}${currentDemoMoveIsWhite ? '.' : '...'} ${currentDemoMove.san}`
-                    : 'Posição inicial'}
-                </span>
-                <p className="theory-comment">
-                  {currentDemoMove
-                    ? currentDemoMove.comment
-                    : 'Avance pelos lances para ver a ideia da linha.'}
-                </p>
-              </div>
+              <EbaTutorCard
+                mood="goofy"
+                moveTag={demoMoveTag}
+                message={ebaDemoMessage}
+                actionLabel={currentDemoMove ? 'Outra fala' : undefined}
+                onAction={currentDemoMove ? () => setSpeechSeed((n) => n + 1) : undefined}
+              />
 
               <div className="btn-row">
                 <button
@@ -505,6 +546,8 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
 
           {phase === 'practice' && (
             <>
+              <EbaTutorCard mood={ebaPractice.mood} message={ebaPractice.text} />
+
               <p className="muted-text">
                 {playerTurnNow
                   ? 'Faça o seu próximo lance no tabuleiro.'
@@ -557,6 +600,10 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
 
           {phase === 'result' && resultSummary && (
             <>
+              {ebaResult && (
+                <EbaTutorCard mood={ebaResult.mood} message={ebaResult.text} />
+              )}
+
               {resultSummary.passed ? (
                 <div className="notice notice-success" role="status">
                   <CheckIcon className="notice-icon" />

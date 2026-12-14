@@ -4,7 +4,6 @@ import {
   BookOpenIcon,
   CpuIcon,
   InfoIcon,
-  KnightMark,
   Volume2Icon,
   VolumeXIcon,
 } from './components/Icons'
@@ -73,7 +72,13 @@ export function App() {
             className="brand-btn"
             onClick={() => setView('home')}
           >
-            <KnightMark size={22} className="brand-mark" />
+            <img
+              src="/mascot/eba-happy.jpg"
+              alt=""
+              className="brand-mascot"
+              width={28}
+              height={28}
+            />
             <span>ebaTutor</span>
           </button>
 

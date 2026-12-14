@@ -1,4 +1,5 @@
 import { ChessBoard } from '../components/ChessBoard'
+import { EbaTutorCard } from '../components/EbaTutorCard'
 import {
   BookOpenIcon,
   CheckIcon,
@@ -66,6 +67,12 @@ export function HomePage({ progress, onNavigateLearn, onNavigatePlay }: HomePage
               Jogar contra engines
             </button>
           </div>
+
+          <EbaTutorCard
+            mood="goofy"
+            compact
+            message="oi amigao!! eu sou o Eba, teu tutor de xadres!! vem aprende a mexer o piao, o ponei e a ralinha comigo au au!!"
+          />
         </div>
 
         <div className="home-highlights" aria-label="Recursos do ebaTutor">
