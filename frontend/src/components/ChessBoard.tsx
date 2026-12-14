@@ -8,11 +8,19 @@ import 'chessground/assets/chessground.base.css'
 import '../styles/board-maestro.css'
 import type { PlayerColor } from '../data/openings/types'
 import type { PromotionPiece } from '../services/chessHelpers'
+import type { MoveClassification } from '../services/gameReview'
 
 export interface PendingPromotion {
   from: Key
   to: Key
   color: PlayerColor
+}
+
+export interface MoveBadge {
+  square: Key
+  classification: MoveClassification
+  shortTag: string
+  label: string
 }
 
 interface ChessBoardProps {
@@ -24,6 +32,7 @@ interface ChessBoardProps {
   lastMove?: [Key, Key]
   check?: PlayerColor | boolean
   drawableShapes?: DrawShape[]
+  moveBadge?: MoveBadge | null
   viewOnly?: boolean
   staticPreview?: boolean
   syncNonce?: number
@@ -58,6 +67,7 @@ export function ChessBoard({
   lastMove,
   check = false,
   drawableShapes = [],
+  moveBadge = null,
   viewOnly = false,
   staticPreview = false,
   syncNonce = 0,
@@ -173,9 +183,41 @@ export function ChessBoard({
 
   const promoColorPrefix = pendingPromotion?.color === 'black' ? 'b' : 'w'
 
+  const badgeStyle = (() => {
+    if (!moveBadge || moveBadge.square.length < 2) {
+      return null
+    }
+    const fileIdx = moveBadge.square.charCodeAt(0) - 97
+    const rankIdx = Number.parseInt(moveBadge.square[1], 10) - 1
+    if (fileIdx < 0 || fileIdx > 7 || rankIdx < 0 || rankIdx > 7) {
+      return null
+    }
+    const col = orientation === 'white' ? fileIdx : 7 - fileIdx
+    const row = orientation === 'white' ? 7 - rankIdx : rankIdx
+    const left = col === 7 ? 'calc(100% - 3px)' : `${(col + 1) * 12.5}%`
+    const top = row === 0 ? '3px' : `${row * 12.5}%`
+    const tx = col === 7 ? '-100%' : '-58%'
+    const ty = row === 0 ? '0%' : '-42%'
+    return {
+      left,
+      top,
+      transform: `translate(${tx}, ${ty})`,
+    }
+  })()
+
   return (
     <div className={`board-shell${viewOnly || staticPreview ? ' board-locked' : ''}`}>
       <div ref={hostRef} role="region" aria-label="Tabuleiro de xadrez" />
+      {moveBadge && badgeStyle && (
+        <div
+          className={`board-move-badge board-move-badge--${moveBadge.classification}`}
+          style={badgeStyle}
+          title={moveBadge.label}
+          aria-label={`Classificação do lance: ${moveBadge.label}`}
+        >
+          {moveBadge.shortTag}
+        </div>
+      )}
       {pendingPromotion && onSelectPromotion && (
         <div
           className="promotion-overlay"

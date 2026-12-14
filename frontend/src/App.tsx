@@ -55,9 +55,7 @@ export function App() {
   }
 
   function handleGoLearn(openingId?: string) {
-    if (openingId) {
-      setLearnOpeningId(openingId)
-    }
+    setLearnOpeningId(openingId)
     setView('learn')
   }
 

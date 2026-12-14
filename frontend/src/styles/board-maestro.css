@@ -213,6 +213,53 @@
   display: block;
 }
 
+/* Move classification badge pinned to the destination square (Chess.com style) */
+.board-move-badge {
+  position: absolute;
+  z-index: 15;
+  width: clamp(22px, 5.2cqi, 30px);
+  height: clamp(22px, 5.2cqi, 30px);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-sans);
+  font-size: clamp(10px, 2.4cqi, 13px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: #ffffff;
+  border: 2px solid #1b1e19;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  user-select: none;
+}
+
+.board-move-badge--best {
+  background: #4e9a36;
+}
+
+.board-move-badge--excellent {
+  background: #2f8f72;
+}
+
+.board-move-badge--good {
+  background: #5b824a;
+}
+
+.board-move-badge--meh {
+  background: #c9861d;
+  color: #181a14;
+}
+
+.board-move-badge--mistake {
+  background: #d96b27;
+}
+
+.board-move-badge--blunder {
+  background: #c93737;
+}
+
 @media (max-width: 920px) {
   .board-shell {
     max-width: 100%;

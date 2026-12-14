@@ -86,7 +86,7 @@ export function parseUciInfoScore(
   line: string,
 ): { scoreCp: number | null; mateIn: number | null } | null {
   const trimmed = line.trim()
-  if (!trimmed.startsWith('info ')) {
+  if (!trimmed.startsWith('info ') || /\b(?:upperbound|lowerbound)\b/.test(trimmed)) {
     return null
   }
   const cpMatch = /\bscore\s+cp\s+(-?\d+)\b/.exec(trimmed)

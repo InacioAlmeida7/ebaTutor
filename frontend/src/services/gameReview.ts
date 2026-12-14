@@ -56,13 +56,13 @@ export function evalToMoverCp(evalData: EngineEval, mover: PlayerColor): number 
   const sign = mover === 'white' ? 1 : -1
   if (evalData.mateIn !== null) {
     if (evalData.mateIn === 0) {
-      return evalData.whiteWinProb >= 0.5 ? 1500 * sign : -1500 * sign
+      return evalData.whiteWinProb >= 0.5 ? 4000 * sign : -4000 * sign
     }
-    const whiteMateScore = evalData.mateIn > 0 ? 1500 : -1500
+    const whiteMateScore = evalData.mateIn > 0 ? 4000 : -4000
     return whiteMateScore * sign
   }
   const rawCp = evalData.scoreCp ?? 0
-  const capped = Math.max(-1000, Math.min(1000, rawCp))
+  const capped = Math.max(-3000, Math.min(3000, rawCp))
   return capped * sign
 }
 
@@ -89,7 +89,7 @@ export function classifyReviewedMove(params: {
   const normalizedPlayed = params.playedUci.trim().toLowerCase()
   const normalizedBest = params.bestMoveUci?.trim().toLowerCase() ?? null
 
-  if ((normalizedBest && normalizedPlayed === normalizedBest) || cpLoss <= 15) {
+  if (normalizedBest && normalizedPlayed === normalizedBest) {
     return {
       classification: 'best',
       label: MOVE_CLASSIFICATION_META.best.label,
@@ -97,14 +97,37 @@ export function classifyReviewedMove(params: {
     }
   }
 
+  const moverHadMate =
+    params.evalBefore.mateIn !== null &&
+    (params.mover === 'white' ? params.evalBefore.mateIn > 0 : params.evalBefore.mateIn < 0)
+  const moverStillHasMate =
+    params.evalAfter.mateIn !== null &&
+    (params.mover === 'white' ? params.evalAfter.mateIn > 0 : params.evalAfter.mateIn < 0)
+  const opponentHadMate =
+    params.evalBefore.mateIn !== null &&
+    (params.mover === 'white' ? params.evalBefore.mateIn < 0 : params.evalBefore.mateIn > 0)
+  const opponentNowHasMate =
+    params.evalAfter.mateIn !== null &&
+    (params.mover === 'white' ? params.evalAfter.mateIn < 0 : params.evalAfter.mateIn > 0)
+
+  if ((moverHadMate && !moverStillHasMate) || (!opponentHadMate && opponentNowHasMate)) {
+    return {
+      classification: 'blunder',
+      label: MOVE_CLASSIFICATION_META.blunder.label,
+      cpLoss,
+    }
+  }
+
   let classification: MoveClassification
-  if (cpLoss <= 35) {
+  if (cpLoss <= 10) {
+    classification = 'best'
+  } else if (cpLoss <= 25) {
     classification = 'excellent'
-  } else if (cpLoss <= 75) {
+  } else if (cpLoss <= 55) {
     classification = 'good'
-  } else if (cpLoss <= 140) {
+  } else if (cpLoss <= 100) {
     classification = 'meh'
-  } else if (cpLoss <= 260) {
+  } else if (cpLoss <= 200) {
     classification = 'mistake'
   } else {
     classification = 'blunder'

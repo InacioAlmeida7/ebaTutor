@@ -606,10 +606,61 @@ dialog.modal-dialog[open] {
 }
 
 /* Learn page */
-.learn-top-header {
+.learn-picker {
+  max-width: 960px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
+  gap: 18px;
+}
+
+.learn-picker-head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.learn-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.learn-picker-card {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.learn-picker-card:hover {
+  border-color: var(--accent-primary);
+  background: var(--bg-surface-hover);
+}
+
+.learn-picker-card-top,
+.learn-picker-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+.learn-lesson-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .learn-lines-header {
@@ -1096,6 +1147,14 @@ dialog.modal-dialog[open] {
   font-size: 0.86rem;
 }
 
+.review-move-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .review-move-main {
   display: flex;
   flex-wrap: wrap;
@@ -1266,7 +1325,8 @@ dialog.modal-dialog[open] {
   .workspace-grid,
   .workspace-grid.workspace-learn,
   .home-hero,
-  .home-highlights {
+  .home-highlights,
+  .learn-picker-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 

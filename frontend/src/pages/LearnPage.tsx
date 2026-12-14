@@ -90,11 +90,12 @@ function formatLinePreview(line: OpeningLine): string {
 }
 
 export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: LearnPageProps) {
-  const [selectedOpeningId, setSelectedOpeningId] = useState<string>(() =>
-    getOpeningById(initialOpeningId ?? '') ? (initialOpeningId as string) : OPENINGS[0].id,
+  const [selectedOpeningId, setSelectedOpeningId] = useState<string | null>(() =>
+    getOpeningById(initialOpeningId ?? '') ? (initialOpeningId as string) : null,
   )
 
-  const opening: OpeningDefinition = getOpeningById(selectedOpeningId) ?? OPENINGS[0]
+  const opening: OpeningDefinition =
+    getOpeningById(selectedOpeningId ?? '') ?? OPENINGS[0]
 
   const dailyState = useMemo(() => getOpeningDailyState(progress, opening), [progress, opening])
 
@@ -380,6 +381,58 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
       })
     : null
 
+  if (selectedOpeningId === null) {
+    return (
+      <section className="learn-picker" aria-label="Escolher abertura">
+        <div className="learn-picker-head">
+          <h1 className="section-heading">Escolha uma abertura para aprender</h1>
+          <EbaTutorCard
+            mood="goofy"
+            compact
+            message="qual abertura vc quer treinar hoje amigao?? escolhe uma aki embaixo p eu te insina au au!!"
+          />
+        </div>
+
+        <div className="learn-picker-grid">
+          {OPENINGS.map((op) => {
+            const prog = progress.openings[op.id]
+            const masteredCount = prog?.masteredLineIds.length ?? 0
+            const unlockedCount = prog?.unlockedCount ?? 1
+            const opDaily = getOpeningDailyState(progress, op)
+            const colorLabel = op.playerColor === 'white' ? 'Brancas' : 'Pretas'
+            const statusText = opDaily.allUnlockedReviewedToday
+              ? 'Revisão de hoje concluída'
+              : `${opDaily.pendingReviewIds.length} ${opDaily.pendingReviewIds.length === 1 ? 'linha para revisar' : 'linhas para revisar'}`
+
+            return (
+              <button
+                key={op.id}
+                type="button"
+                className="learn-picker-card"
+                onClick={() => handleSelectOpening(op.id)}
+              >
+                <div className="learn-picker-card-top">
+                  <span className="player-name">
+                    <span className={`color-swatch ${op.playerColor}`} aria-hidden="true" />
+                    {op.name}
+                  </span>
+                  <span className="opening-badge tabular">{colorLabel}</span>
+                </div>
+                <p className="muted-text">{op.description}</p>
+                <div className="learn-picker-card-foot">
+                  <span className="muted-text">{statusText}</span>
+                  <span className="opening-badge tabular">
+                    {masteredCount}/{op.lines.length} dominadas ({unlockedCount} liberadas)
+                  </span>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+    )
+  }
+
   return (
     <section className="workspace-grid workspace-learn" aria-label="Modo Aprender">
       <div className="board-column">
@@ -415,23 +468,18 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
 
       <div className="panel-column">
         <div className="panel panel-tutor">
-          <div className="learn-top-header">
-            <h1 className="section-heading" style={{ fontSize: '1.2rem' }}>
-              Treino de aberturas
+          <div className="learn-lesson-header">
+            <h1 className="section-heading" style={{ fontSize: '1.18rem' }}>
+              {opening.name}
             </h1>
-            <div className="segmented" role="group" aria-label="Escolher abertura">
-              {OPENINGS.map((op) => (
-                <button
-                  key={op.id}
-                  type="button"
-                  className="segmented-btn"
-                  aria-pressed={op.id === opening.id}
-                  onClick={() => handleSelectOpening(op.id)}
-                >
-                  {op.name.replace('Abertura ', '').replace('Defesa ', '')}
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setSelectedOpeningId(null)}
+            >
+              <ChevronLeftIcon size={15} />
+              Aberturas
+            </button>
           </div>
 
           <h2 className="panel-heading">{activeLine.name}</h2>

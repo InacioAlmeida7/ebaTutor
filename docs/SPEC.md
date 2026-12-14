@@ -17,7 +17,8 @@ App web gratuito, não comercial, para **treinar aberturas diariamente** e **jog
 - Aviso na primeira vez para baixar o modelo/engine escolhido e guardar no cache do navegador.
 - Escolha de cor (brancas/pretas/aleatório), início padrão ou a partir de uma abertura.
 - Exibição das peças capturadas por cada lado e vantagem material (`+N`), barra de avaliação (Eval Bar) ligada à engine ativa (Stockfish, Maia ou Lc0), botão de **Dica** (lâmpada) com seta do melhor lance, navegação por histórico de lances (setas `←` / `→`, botões ou clique no lance), desfazer, desistir, nova partida e exportar PGN.
-- Após o término da partida, botão **Avaliar partida** com classificação dos lances (`Melhor lance`, `Excelente lance`, `Lance bom`, `Fede nem cheira`, `Deu molin`, `Cagou no pau`), resumo geral e navegação sincronizada com a barra de avaliação e seta do melhor lance.
+- Durante a partida, o painel de configuração da engine fica oculto para deixar apenas a lista de lances e os botões da partida.
+- Após o término da partida, botão **Avaliar partida** com classificação lance a lance (`Melhor lance`, `Excelente lance`, `Lance bom`, `Fede nem cheira`, `Deu molin`, `Cagou no pau`), selo visual sobre a peça jogada no tabuleiro, resumo geral e navegação sincronizada com a barra de avaliação e seta do melhor lance.
 
 ## Modo Aprender
 Aberturas iniciais (7 linhas cada — linha principal + 6 variações com nomes alternativos): **Italiana** (brancas), **Escocesa** (brancas), **Caro-Kann** (pretas).
@@ -27,7 +28,7 @@ Aberturas iniciais (7 linhas cada — linha principal + 6 variações com nomes 
   - Italiana L1: 1.e4 e5 2.Nf3 Nc6 3.Bc4
   - Escocesa L1: 1.e4 e5 2.Nf3 Nc6 3.d4
   - Caro-Kann L1: 1.e4 c6 2.d4 d5
-- Fluxo: primeira vez → demonstração lance a lance com comentário; depois o usuário repete.
+- Seleção de abertura feita na tela inicial do modo Aprender (sem trocador dentro do painel do tutor). Fluxo da lição: primeira vez → demonstração lance a lance com falas do Eba; depois o usuário repete.
 - Treino: usuário joga seus lances, app responde pelo adversário. Erro → lance desfeito + dica (seta). Pedir dica manualmente também conta 1 erro.
 - **Regra diária:** sempre começa pela linha 1 e revisa todas as já liberadas, em ordem.
 - **Liberação:** 0 erros → próxima linha liberada. ≥1 erro → repete a linha até acertar sem erros.

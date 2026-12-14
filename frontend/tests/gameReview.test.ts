@@ -40,6 +40,8 @@ describe('Engine evaluation parsing & normalization', () => {
       scoreCp: null,
       mateIn: -2,
     })
+    expect(parseUciInfoScore('info depth 12 score cp 150 lowerbound nodes 400')).toBeNull()
+    expect(parseUciInfoScore('info depth 12 score cp -90 upperbound nodes 400')).toBeNull()
     expect(parseUciInfoScore('info string NNUE evaluation used')).toBeNull()
     expect(parseUciInfoScore('bestmove e2e4')).toBeNull()
   })
@@ -100,7 +102,7 @@ describe('Post-game move review classification', () => {
         playedUci: 'd2d4',
         bestMoveUci: 'e2e4',
         evalBefore: start,
-        evalAfter: makeEval(20),
+        evalAfter: makeEval(22), // cpLoss 8
         mover: 'white',
       }).label,
     ).toBe('Melhor lance')
@@ -110,7 +112,7 @@ describe('Post-game move review classification', () => {
         playedUci: 'c2c4',
         bestMoveUci: 'e2e4',
         evalBefore: start,
-        evalAfter: makeEval(0), // cpLoss 30
+        evalAfter: makeEval(10), // cpLoss 20
         mover: 'white',
       }).label,
     ).toBe('Excelente lance')
@@ -120,7 +122,7 @@ describe('Post-game move review classification', () => {
         playedUci: 'g1f3',
         bestMoveUci: 'e2e4',
         evalBefore: start,
-        evalAfter: makeEval(-30), // cpLoss 60
+        evalAfter: makeEval(-15), // cpLoss 45
         mover: 'white',
       }).label,
     ).toBe('Lance bom')
@@ -130,7 +132,7 @@ describe('Post-game move review classification', () => {
         playedUci: 'b1c3',
         bestMoveUci: 'e2e4',
         evalBefore: start,
-        evalAfter: makeEval(-80), // cpLoss 110
+        evalAfter: makeEval(-55), // cpLoss 85
         mover: 'white',
       }).label,
     ).toBe('Fede nem cheira')
@@ -140,7 +142,7 @@ describe('Post-game move review classification', () => {
         playedUci: 'f2f3',
         bestMoveUci: 'e2e4',
         evalBefore: start,
-        evalAfter: makeEval(-170), // cpLoss 200
+        evalAfter: makeEval(-130), // cpLoss 160
         mover: 'white',
       }).label,
     ).toBe('Deu molin')
@@ -150,7 +152,29 @@ describe('Post-game move review classification', () => {
         playedUci: 'g2g4',
         bestMoveUci: 'e2e4',
         evalBefore: start,
-        evalAfter: makeEval(-380), // cpLoss 410
+        evalAfter: makeEval(-250), // cpLoss 280
+        mover: 'white',
+      }).label,
+    ).toBe('Cagou no pau')
+
+    // Hanging a piece even when already far behind (-900 -> -1400) still flags Cagou no pau
+    expect(
+      classifyReviewedMove({
+        playedUci: 'd1h5',
+        bestMoveUci: 'g1f3',
+        evalBefore: makeEval(-900, 'g1f3'),
+        evalAfter: makeEval(-1400),
+        mover: 'white',
+      }).label,
+    ).toBe('Cagou no pau')
+
+    // Walking into forced mate flags Cagou no pau
+    expect(
+      classifyReviewedMove({
+        playedUci: 'g2g4',
+        bestMoveUci: 'e2e4',
+        evalBefore: makeEval(-40, 'e2e4'),
+        evalAfter: { scoreCp: null, mateIn: -1, whiteWinProb: 0, bestMove: 'd8h4' },
         mover: 'white',
       }).label,
     ).toBe('Cagou no pau')

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import type { DrawShape } from 'chessground/draw'
 import type { Key } from 'chessground/types'
-import { ChessBoard, type PendingPromotion } from '../components/ChessBoard'
+import { ChessBoard, type MoveBadge, type PendingPromotion } from '../components/ChessBoard'
 import { EngineDownloadDialog } from '../components/EngineDownloadDialog'
 import { EvalBar } from '../components/EvalBar'
 import {
@@ -755,6 +755,8 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     setReviewProgress({ done: 0, total: totalPositions })
 
     const snapshot = engineConfigRef.current
+    const useStockfishForReview =
+      snapshot.engineId === 'stockfish' || (await isStockfishCached())
     const evals: EngineEval[] = []
 
     try {
@@ -765,19 +767,18 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         const term = terminalEvals[i]
         let posEval: EngineEval | null = term
         if (!posEval) {
-          posEval =
-            snapshot.engineId === 'stockfish'
-              ? await getOrCreateStockfish().evaluatePosition(fens[i], {
-                  depth: 10,
-                  movetime: 90,
-                })
-              : await getOrCreateNeural().evaluatePosition(
-                  snapshot.activeNeuralModel,
-                  fenHistories[i],
-                  legalMovesList[i],
-                  isBlacks[i],
-                  0,
-                )
+          posEval = useStockfishForReview
+            ? await getOrCreateStockfish().evaluatePosition(fens[i], {
+                depth: 12,
+                movetime: 200,
+              })
+            : await getOrCreateNeural().evaluatePosition(
+                snapshot.activeNeuralModel,
+                fenHistories[i],
+                legalMovesList[i],
+                isBlacks[i],
+                0,
+              )
         }
         if (reviewRunIdRef.current !== runId) {
           return
@@ -828,6 +829,9 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
       setReviewInitialEval(evals[0] ?? null)
       setReviewPlies(reviewed)
       setReviewStatus('done')
+      if (reviewed.length > 0) {
+        setViewPly(1 >= history.length ? null : 1)
+      }
     } catch (err) {
       if (reviewRunIdRef.current !== runId) {
         return
@@ -835,6 +839,34 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
       setReviewStatus('error')
       setReviewError(err instanceof Error ? err.message : 'Não foi possível avaliar a partida.')
     }
+  }
+
+  function handleReturnToSetup() {
+    gameIdRef.current += 1
+    evalTokenRef.current += 1
+    reviewRunIdRef.current += 1
+    clearEngineDelay()
+    stockfishRef.current?.stopSearch()
+    neuralRef.current?.stopSearch()
+    chessRef.current = new Chess()
+    setGameStarted(false)
+    setEngineThinking(false)
+    setEvalLoading(false)
+    setEngineError(null)
+    setPendingPromotion(null)
+    setHintState(null)
+    setHintLoading(false)
+    setResignedBy(null)
+    setHistory([])
+    setLastMove(undefined)
+    setViewPly(null)
+    setLiveEval(null)
+    setReviewStatus('idle')
+    setReviewProgress({ done: 0, total: 0 })
+    setReviewPlies([])
+    setReviewInitialEval(null)
+    setReviewError(null)
+    setCopiedPgn(false)
   }
 
   const liveChess = useMemo(() => {
@@ -995,6 +1027,18 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
   const selectedReviewedPly =
     reviewStatus === 'done' && displayedPly > 0 ? reviewByPly.get(displayedPly) ?? null : null
 
+  const selectedMoveBadge: MoveBadge | null = useMemo(() => {
+    if (!selectedReviewedPly || selectedReviewedPly.uci.length < 4) {
+      return null
+    }
+    return {
+      square: selectedReviewedPly.uci.slice(2, 4) as Key,
+      classification: selectedReviewedPly.classification,
+      shortTag: MOVE_CLASSIFICATION_META[selectedReviewedPly.classification].shortTag,
+      label: selectedReviewedPly.label,
+    }
+  }, [selectedReviewedPly])
+
   const displayedEval: EngineEval | null = useMemo(() => {
     if (reviewStatus === 'done') {
       if (displayedPly === 0) {
@@ -1100,6 +1144,7 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
             lastMove={displayedLastMove}
             check={isCheck ? currentTurn : false}
             drawableShapes={boardShapes}
+            moveBadge={selectedMoveBadge}
             viewOnly={!canMoveNow}
             syncNonce={boardSyncNonce}
             onMove={handleBoardMove}
@@ -1229,10 +1274,11 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
           </div>
         )}
 
-        <div className="panel">
-          <h1 className="section-heading" style={{ fontSize: '1.25rem' }}>
-            Jogar contra engine
-          </h1>
+        {!gameStarted ? (
+          <div className="panel">
+            <h1 className="section-heading" style={{ fontSize: '1.25rem' }}>
+              Jogar contra engine
+            </h1>
 
           <div className="field-group">
             <span className="field-label">Engine</span>
@@ -1413,14 +1459,14 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
             </select>
           </div>
 
-          <button type="button" className="btn btn-primary" onClick={handleStartClick}>
-            {gameStarted ? <RefreshCwIcon size={16} /> : <PlayIcon size={16} />}
-            {gameStarted ? 'Nova partida' : 'Iniciar partida'}
-          </button>
-        </div>
-
-        <div className="panel">
-          <div className="moves-header">
+            <button type="button" className="btn btn-primary" onClick={handleStartClick}>
+              <PlayIcon size={16} />
+              Iniciar partida
+            </button>
+          </div>
+        ) : (
+          <div className="panel">
+            <div className="moves-header">
             <h2 className="panel-heading">Lances</h2>
             <div className="move-nav" role="group" aria-label="Navegar pelos lances">
               <button
@@ -1473,9 +1519,37 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
               className={`review-move-banner review-move-banner--${selectedReviewedPly.classification}`}
               role="status"
             >
-              <div className="review-move-main">
-                <strong className="mono">{selectedReviewedPly.san}</strong>
-                <span>— {selectedReviewedPly.label}</span>
+              <div className="review-move-top">
+                <div className="review-move-main">
+                  <strong className="mono">
+                    {Math.ceil(selectedReviewedPly.ply / 2)}
+                    {selectedReviewedPly.mover === 'white' ? '.' : '...'} {selectedReviewedPly.san}
+                  </strong>
+                  <span>— {selectedReviewedPly.label}</span>
+                </div>
+                <div className="move-nav" role="group" aria-label="Navegar revisão">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={displayedPly <= 1}
+                    onClick={() => setViewPly(Math.max(1, displayedPly - 1))}
+                  >
+                    <ChevronLeftIcon size={15} />
+                    Anterior
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={!isViewingHistory}
+                    onClick={() => {
+                      const next = displayedPly + 1
+                      setViewPly(next >= history.length ? null : next)
+                    }}
+                  >
+                    Próximo
+                    <ChevronRightIcon size={15} />
+                  </button>
+                </div>
               </div>
               {selectedReviewedPly.classification !== 'best' &&
                 selectedReviewedPly.bestMoveSan && (
@@ -1592,8 +1666,17 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
               <DownloadIcon size={15} />
               Baixar PGN
             </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={handleReturnToSetup}
+            >
+              <RefreshCwIcon size={15} />
+              Nova partida
+            </button>
           </div>
         </div>
+        )}
       </div>
 
       <EngineDownloadDialog
