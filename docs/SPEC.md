@@ -19,7 +19,7 @@ App web gratuito, não comercial, para **treinar aberturas diariamente** e **jog
 - Após o término da partida, botão **Avaliar partida** com classificação dos lances (`Melhor lance`, `Excelente lance`, `Lance bom`, `Fede nem cheira`, `Deu molin`, `Cagou no pau`), resumo geral e navegação sincronizada com a barra de avaliação e seta do melhor lance.
 
 ## Modo Aprender
-Aberturas iniciais (3 linhas cada — linha principal + 2 variações por resposta do adversário): **Italiana** (brancas), **Escocesa** (brancas), **Caro-Kann** (pretas).
+Aberturas iniciais (7 linhas cada — linha principal + 6 variações com nomes alternativos): **Italiana** (brancas), **Escocesa** (brancas), **Caro-Kann** (pretas).
 
 - Cada abertura = lista ordenada de **linhas**. 1 lição = 1 linha.
 - Linha 1 é a principal curta; próximas linhas são desvios por respostas diferentes do adversário.

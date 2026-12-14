@@ -19,7 +19,9 @@ describe('Learn daily review & 0-error unlock logic', () => {
     const daily = getOpeningDailyState(progress, italian, '2026-12-14')
 
     expect(daily.unlockedLines.map((l) => l.id)).toEqual(['italian-l1'])
-    expect(daily.lockedLines.map((l) => l.id)).toEqual(['italian-l2', 'italian-l3'])
+    expect(daily.lockedLines.map((l) => l.id)).toEqual(
+      italian.lines.slice(1).map((l) => l.id),
+    )
     expect(daily.recommendedLineId).toBe('italian-l1')
     expect(isLineAccessibleToday(progress, italian, 'italian-l1', '2026-12-14')).toBe(true)
     expect(isLineAccessibleToday(progress, italian, 'italian-l2', '2026-12-14')).toBe(false)
@@ -91,7 +93,7 @@ describe('Learn daily review & 0-error unlock logic', () => {
     expect(recovered.enginePreferences.maiaRating).toBe(1500)
     expect(recovered.enginePreferences.lc0ModelId).toBe('lc0-10-4238')
     expect(recovered.soundEnabled).toBe(true)
-    expect(getTotalMasteredLines(recovered)).toEqual({ mastered: 0, total: 9 })
+    expect(getTotalMasteredLines(recovered)).toEqual({ mastered: 0, total: 21 })
 
     const muted = normalizeProgress({
       soundEnabled: false,
@@ -111,8 +113,9 @@ describe('Learn daily review & 0-error unlock logic', () => {
     expect(getEffectiveStreak(progress, '2026-12-15')).toBe(1)
     expect(getEffectiveStreak(progress, '2026-12-16')).toBe(0)
 
-    progress = completeLinePractice(progress, italian, 'italian-l2', 0, '2026-12-14').nextProgress
-    progress = completeLinePractice(progress, italian, 'italian-l3', 0, '2026-12-14').nextProgress
+    for (const line of italian.lines.slice(1)) {
+      progress = completeLinePractice(progress, italian, line.id, 0, '2026-12-14').nextProgress
+    }
     const daily = getOpeningDailyState(progress, italian, '2026-12-14')
     expect(daily.allUnlockedReviewedToday).toBe(true)
     expect(daily.recommendedLineId).toBe('italian-l1')

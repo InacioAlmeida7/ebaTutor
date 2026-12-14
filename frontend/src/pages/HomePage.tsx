@@ -1,5 +1,11 @@
 import { ChessBoard } from '../components/ChessBoard'
-import { BookOpenIcon, CheckIcon, CpuIcon, FlameIcon } from '../components/Icons'
+import {
+  BookOpenIcon,
+  CheckIcon,
+  CpuIcon,
+  FlameIcon,
+  LightbulbIcon,
+} from '../components/Icons'
 import { OPENINGS } from '../data/openings'
 import { createGameFromOpening } from '../services/chessHelpers'
 import {
@@ -36,11 +42,14 @@ export function HomePage({ progress, onNavigateLearn, onNavigatePlay }: HomePage
       </div>
 
       <div className="panel-column">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <h1 className="home-title">Treine aberturas todo dia e jogue contra o Stockfish.</h1>
+        <div className="home-intro">
+          <h1 className="home-title">
+            Treine aberturas todo dia e jogue contra engines no navegador.
+          </h1>
           <p className="home-lead">
-            Memorize as linhas principais passo a passo. Todo dia o treino recomeça pela linha 1 e
-            só libera uma nova variante quando você acerta sem errar.
+            O <strong>ebaTutor</strong> é um espaço gratuito para memorizar linhas clássicas de
+            abertura com revisão diária e testar suas ideias contra Stockfish 19, Maia Chess e
+            Leela Chess Zero sem instalar nada.
           </p>
 
           <div className="home-actions">
@@ -50,12 +59,42 @@ export function HomePage({ progress, onNavigateLearn, onNavigatePlay }: HomePage
               onClick={() => onNavigateLearn()}
             >
               <BookOpenIcon size={18} />
-              Continuar treino diário
+              Começar a aprender
             </button>
             <button type="button" className="btn" onClick={onNavigatePlay}>
               <CpuIcon size={18} />
               Jogar contra engines
             </button>
+          </div>
+        </div>
+
+        <div className="home-highlights" aria-label="Recursos do ebaTutor">
+          <div className="home-highlight-card">
+            <div className="home-highlight-title">
+              <BookOpenIcon size={16} />
+              <span>{totals.total} variantes comentadas</span>
+            </div>
+            <p className="home-highlight-desc">
+              Revisão diária a partir da linha 1. Acerte sem erros para desbloquear novas variantes.
+            </p>
+          </div>
+          <div className="home-highlight-card">
+            <div className="home-highlight-title">
+              <CpuIcon size={16} />
+              <span>Engines locais</span>
+            </div>
+            <p className="home-highlight-desc">
+              Stockfish 19, Maia Chess (1100–1900) e Lc0 direto no cache do navegador.
+            </p>
+          </div>
+          <div className="home-highlight-card">
+            <div className="home-highlight-title">
+              <LightbulbIcon size={16} />
+              <span>Eval Bar e revisão</span>
+            </div>
+            <p className="home-highlight-desc">
+              Barra de avaliação ao vivo, botão de dica e análise pós-partida lance a lance.
+            </p>
           </div>
         </div>
 
