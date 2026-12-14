@@ -15,6 +15,7 @@
 │   ├── package.json
 │   ├── vite.config.ts
 │   ├── vitest.config.ts
+│   ├── vercel.json
 │   ├── .oxlintrc.json
 │   ├── public/
 │   │   ├── pieces/maestro/   # 12 SVGs das peças Maestro (wP..bK)

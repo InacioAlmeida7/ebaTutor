@@ -1,12 +1,20 @@
 import { Chess } from 'chess.js'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   classifyMoveSound,
   isSoundEnabled,
+  playChessSound,
   setSoundEnabled,
+  unlockAudio,
 } from '../src/services/soundService'
 
 describe('Chess sound classification & toggle', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    setSoundEnabled(true)
+  })
+
   it('classifies regular moves, captures, castles, checks, and checkmate accurately', () => {
     const chess = new Chess()
     const m1 = chess.move('e4')!
@@ -44,10 +52,72 @@ describe('Chess sound classification & toggle', () => {
     )
   })
 
-  it('toggles global sound state cleanly', () => {
+  it('toggles global sound state cleanly and safely no-ops in non-browser environments', () => {
     setSoundEnabled(false)
     expect(isSoundEnabled()).toBe(false)
+    expect(() => unlockAudio()).not.toThrow()
+    expect(() => playChessSound('move')).not.toThrow()
+
     setSoundEnabled(true)
     expect(isSoundEnabled()).toBe(true)
+    for (const kind of ['move', 'capture', 'castle', 'check', 'checkmate', 'error'] as const) {
+      expect(() => playChessSound(kind, { isCapture: kind === 'capture' })).not.toThrow()
+    }
+  })
+
+  it('preloads on unlockAudio and plays move/capture buffers synchronously when ready', async () => {
+    const playedSources: Array<{ buffer: unknown; rate: number }> = []
+
+    class FakeAudioContext {
+      state: AudioContextState = 'running'
+      currentTime = 1
+      destination = {}
+      resume = vi.fn(async () => {
+        this.state = 'running'
+      })
+      decodeAudioData = vi.fn(async (buf: ArrayBuffer) => ({ byteLength: buf.byteLength }))
+      createBufferSource = vi.fn(() => {
+        const src = {
+          buffer: null as unknown,
+          playbackRate: { value: 1 },
+          connect: vi.fn(),
+          start: vi.fn(() => {
+            playedSources.push({ buffer: src.buffer, rate: src.playbackRate.value })
+          }),
+        }
+        return src
+      })
+      createGain = vi.fn(() => ({
+        gain: { value: 1, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+        connect: vi.fn(),
+      }))
+      createOscillator = vi.fn(() => ({
+        type: 'triangle',
+        frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+        connect: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn(),
+      }))
+    }
+
+    vi.stubGlobal('window', { AudioContext: FakeAudioContext })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => ({
+        ok: true,
+        arrayBuffer: async () =>
+          new ArrayBuffer(url.includes('Capture') ? 3432 : url.includes('Error') ? 1689 : 2547),
+      })),
+    )
+
+    unlockAudio()
+    await new Promise((r) => setTimeout(r, 10))
+
+    playChessSound('move')
+    playChessSound('capture', { isCapture: true })
+
+    expect(playedSources).toHaveLength(2)
+    expect((playedSources[0].buffer as { byteLength: number }).byteLength).toBe(2547)
+    expect((playedSources[1].buffer as { byteLength: number }).byteLength).toBe(3432)
   })
 })

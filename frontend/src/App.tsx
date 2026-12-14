@@ -12,7 +12,7 @@ import { HomePage } from './pages/HomePage'
 import { LearnPage } from './pages/LearnPage'
 import { PlayPage } from './pages/PlayPage'
 import { loadProgress, saveProgress, type UserProgress } from './services/progressService'
-import { preloadSounds, setSoundEnabled } from './services/soundService'
+import { preloadSounds, setSoundEnabled, unlockAudio } from './services/soundService'
 
 type RouteView = 'home' | 'learn' | 'play'
 
@@ -25,6 +25,18 @@ export function App() {
   useEffect(() => {
     setSoundEnabled(progress.soundEnabled)
   }, [progress.soundEnabled])
+
+  useEffect(() => {
+    const handleFirstGesture = () => {
+      unlockAudio()
+    }
+    window.addEventListener('pointerdown', handleFirstGesture, { once: true, passive: true })
+    window.addEventListener('keydown', handleFirstGesture, { once: true, passive: true })
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstGesture)
+      window.removeEventListener('keydown', handleFirstGesture)
+    }
+  }, [])
 
   function handleUpdateProgress(next: UserProgress) {
     setProgress(next)

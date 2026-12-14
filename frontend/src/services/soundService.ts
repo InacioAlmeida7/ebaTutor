@@ -11,7 +11,7 @@ const SOUND_URLS: Record<BufferKey, string> = {
 let soundEnabled = true
 let audioCtx: AudioContext | null = null
 const bufferCache = new Map<BufferKey, AudioBuffer>()
-let preloadPromise: Promise<void> | null = null
+const inFlightBuffers = new Map<BufferKey, Promise<AudioBuffer | null>>()
 
 export function setSoundEnabled(enabled: boolean): void {
   soundEnabled = enabled
@@ -69,37 +69,56 @@ function getAudioContext(): AudioContext | null {
   }
 }
 
-async function loadBuffer(ctx: AudioContext, key: BufferKey): Promise<AudioBuffer | null> {
+function loadBuffer(ctx: AudioContext, key: BufferKey): Promise<AudioBuffer | null> {
   const cached = bufferCache.get(key)
   if (cached) {
-    return cached
+    return Promise.resolve(cached)
   }
-  try {
-    const response = await fetch(SOUND_URLS[key])
-    if (!response.ok) {
+  const existing = inFlightBuffers.get(key)
+  if (existing) {
+    return existing
+  }
+
+  const task = (async (): Promise<AudioBuffer | null> => {
+    try {
+      const response = await fetch(SOUND_URLS[key])
+      if (!response.ok) {
+        return null
+      }
+      const raw = await response.arrayBuffer()
+      const decoded = await ctx.decodeAudioData(raw)
+      bufferCache.set(key, decoded)
+      return decoded
+    } catch {
       return null
+    } finally {
+      inFlightBuffers.delete(key)
     }
-    const raw = await response.arrayBuffer()
-    const decoded = await ctx.decodeAudioData(raw)
-    bufferCache.set(key, decoded)
-    return decoded
-  } catch {
-    return null
-  }
+  })()
+
+  inFlightBuffers.set(key, task)
+  return task
 }
 
 export function preloadSounds(): void {
   const ctx = getAudioContext()
-  if (!ctx || preloadPromise) {
+  if (!ctx) {
     return
   }
-  preloadPromise = Promise.all([
-    loadBuffer(ctx, 'move'),
-    loadBuffer(ctx, 'capture'),
-    loadBuffer(ctx, 'error'),
-  ])
-    .then(() => undefined)
-    .catch(() => undefined)
+  void loadBuffer(ctx, 'move')
+  void loadBuffer(ctx, 'capture')
+  void loadBuffer(ctx, 'error')
+}
+
+export function unlockAudio(): void {
+  const ctx = getAudioContext()
+  if (!ctx) {
+    return
+  }
+  if (ctx.state === 'suspended') {
+    void ctx.resume().catch(() => undefined)
+  }
+  preloadSounds()
 }
 
 function playBuffer(
@@ -144,6 +163,71 @@ function playTone(
   osc.stop(start + durationSec + 0.02)
 }
 
+function dispatchSound(
+  ctx: AudioContext,
+  kind: ChessSoundKind,
+  baseBuf: AudioBuffer | null,
+): void {
+  if (kind === 'error') {
+    if (baseBuf) {
+      playBuffer(ctx, baseBuf, 0, 1, 0.75)
+    } else {
+      playTone(ctx, 210, 0.14, 0.16, 0, 'sawtooth', 150)
+    }
+    return
+  }
+
+  if (kind === 'move') {
+    if (baseBuf) {
+      playBuffer(ctx, baseBuf, 0, 1, 0.85)
+    } else {
+      playTone(ctx, 260, 0.06, 0.18, 0, 'triangle', 140)
+    }
+    return
+  }
+
+  if (kind === 'capture') {
+    if (baseBuf) {
+      playBuffer(ctx, baseBuf, 0, 1, 0.9)
+    } else {
+      playTone(ctx, 320, 0.09, 0.24, 0, 'triangle', 110)
+    }
+    return
+  }
+
+  if (kind === 'castle') {
+    if (baseBuf) {
+      playBuffer(ctx, baseBuf, 0, 1, 0.85)
+      playBuffer(ctx, baseBuf, 0.095, 1.08, 0.82)
+    } else {
+      playTone(ctx, 260, 0.06, 0.18, 0, 'triangle', 140)
+      playTone(ctx, 285, 0.06, 0.18, 0.095, 'triangle', 155)
+    }
+    return
+  }
+
+  if (kind === 'check') {
+    if (baseBuf) {
+      playBuffer(ctx, baseBuf, 0, 1, 0.8)
+    } else {
+      playTone(ctx, 280, 0.07, 0.18, 0, 'triangle', 140)
+    }
+    playTone(ctx, 880, 0.14, 0.12, 0.02, 'sine', 660)
+    return
+  }
+
+  if (kind === 'checkmate') {
+    if (baseBuf) {
+      playBuffer(ctx, baseBuf, 0, 1, 0.85)
+    } else {
+      playTone(ctx, 300, 0.08, 0.2, 0, 'triangle', 130)
+    }
+    playTone(ctx, 523.25, 0.45, 0.12, 0.03, 'triangle')
+    playTone(ctx, 659.25, 0.45, 0.1, 0.09, 'triangle')
+    playTone(ctx, 783.99, 0.5, 0.12, 0.15, 'sine')
+  }
+}
+
 export function playChessSound(
   kind: ChessSoundKind,
   options?: { isCapture?: boolean },
@@ -156,75 +240,24 @@ export function playChessSound(
     return
   }
 
-  const trigger = async () => {
+  const bufferKey: BufferKey =
+    kind === 'error'
+      ? 'error'
+      : kind === 'capture' || options?.isCapture
+        ? 'capture'
+        : 'move'
+
+  const cached = bufferCache.get(bufferKey)
+  if (ctx.state === 'running' && cached) {
+    dispatchSound(ctx, kind, cached)
+    return
+  }
+
+  void (async () => {
     if (ctx.state === 'suspended') {
       await ctx.resume().catch(() => undefined)
     }
-
-    if (kind === 'error') {
-      const buf = await loadBuffer(ctx, 'error')
-      if (buf) {
-        playBuffer(ctx, buf, 0, 1, 0.75)
-      } else {
-        playTone(ctx, 210, 0.14, 0.16, 0, 'sawtooth', 150)
-      }
-      return
-    }
-
-    const baseKey: BufferKey =
-      kind === 'capture' || options?.isCapture ? 'capture' : 'move'
-    const baseBuf = await loadBuffer(ctx, baseKey)
-
-    if (kind === 'move') {
-      if (baseBuf) {
-        playBuffer(ctx, baseBuf, 0, 1, 0.85)
-      } else {
-        playTone(ctx, 260, 0.06, 0.18, 0, 'triangle', 140)
-      }
-      return
-    }
-
-    if (kind === 'capture') {
-      if (baseBuf) {
-        playBuffer(ctx, baseBuf, 0, 1, 0.9)
-      } else {
-        playTone(ctx, 320, 0.09, 0.24, 0, 'triangle', 110)
-      }
-      return
-    }
-
-    if (kind === 'castle') {
-      if (baseBuf) {
-        playBuffer(ctx, baseBuf, 0, 1, 0.85)
-        playBuffer(ctx, baseBuf, 0.095, 1.08, 0.82)
-      } else {
-        playTone(ctx, 260, 0.06, 0.18, 0, 'triangle', 140)
-        playTone(ctx, 285, 0.06, 0.18, 0.095, 'triangle', 155)
-      }
-      return
-    }
-
-    if (kind === 'check') {
-      if (baseBuf) {
-        playBuffer(ctx, baseBuf, 0, 1, 0.8)
-      } else {
-        playTone(ctx, 280, 0.07, 0.18, 0, 'triangle', 140)
-      }
-      playTone(ctx, 880, 0.14, 0.12, 0.02, 'sine', 660)
-      return
-    }
-
-    if (kind === 'checkmate') {
-      if (baseBuf) {
-        playBuffer(ctx, baseBuf, 0, 1, 0.85)
-      } else {
-        playTone(ctx, 300, 0.08, 0.2, 0, 'triangle', 130)
-      }
-      playTone(ctx, 523.25, 0.45, 0.12, 0.03, 'triangle')
-      playTone(ctx, 659.25, 0.45, 0.1, 0.09, 'triangle')
-      playTone(ctx, 783.99, 0.5, 0.12, 0.15, 'sine')
-    }
-  }
-
-  void trigger()
+    const buf = cached ?? (await loadBuffer(ctx, bufferKey))
+    dispatchSound(ctx, kind, buf)
+  })()
 }
