@@ -1,0 +1,74 @@
+export const STOCKFISH_JS_URL = '/engine/stockfish-19-lite-single.js'
+export const STOCKFISH_WASM_URL = '/engine/stockfish-19-lite-single.wasm'
+export const STOCKFISH_CACHE_NAME = 'ebatutor-stockfish-v1'
+export const STOCKFISH_CACHED_FLAG_KEY = 'ebatutor_stockfish_cached_v1'
+export const STOCKFISH_TOTAL_BYTES = 28360 + 1845971
+
+export const RATING_PRESETS = [
+  { rating: 900, label: 'Iniciante' },
+  { rating: 1350, label: 'Casual' },
+  { rating: 1800, label: 'Intermediário' },
+  { rating: 2400, label: 'Avançado' },
+] as const
+
+export function clampRating(rating: number): number {
+  if (!Number.isFinite(rating)) {
+    return 1350
+  }
+  return Math.max(800, Math.min(3000, Math.round(rating)))
+}
+
+export function getStrengthDescription(rating: number): string {
+  const clamped = clampRating(rating)
+  if (clamped < 1320) {
+    const skill = Math.max(0, Math.min(4, Math.floor((clamped - 800) / 110)))
+    return `Modo iniciante (Skill Level ${skill})`
+  }
+  return `UCI Elo ${clamped}`
+}
+
+export function buildStrengthCommands(rating: number): string[] {
+  const clamped = clampRating(rating)
+  if (clamped < 1320) {
+    const skill = Math.max(0, Math.min(4, Math.floor((clamped - 800) / 110)))
+    return [
+      'setoption name UCI_LimitStrength value false',
+      `setoption name Skill Level value ${skill}`,
+      'setoption name Hash value 16',
+    ]
+  }
+  const uciElo = Math.min(3190, clamped)
+  return [
+    'setoption name UCI_LimitStrength value true',
+    `setoption name UCI_Elo value ${uciElo}`,
+    'setoption name Hash value 16',
+  ]
+}
+
+export function buildGoCommand(rating: number): string {
+  const clamped = clampRating(rating)
+  if (clamped < 1320) {
+    const depth = 3 + Math.floor((clamped - 800) / 150)
+    return `go depth ${depth} movetime 250`
+  }
+  if (clamped <= 1700) {
+    return 'go movetime 350'
+  }
+  if (clamped <= 2200) {
+    return 'go movetime 550'
+  }
+  return 'go movetime 800'
+}
+
+export function parseBestMove(line: string): string | null {
+  const trimmed = line.trim()
+  if (!trimmed.startsWith('bestmove ')) {
+    return null
+  }
+  const parts = trimmed.split(/\s+/)
+  const move = parts[1]
+  if (!move || move === '(none)') {
+    return null
+  }
+  return move
+}

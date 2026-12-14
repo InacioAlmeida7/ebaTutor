@@ -28,4 +28,4 @@ Não leia `node_modules/`, `bin/`, `obj/`, `dist/` nem arquivos de lock.
 - Frontend: TypeScript estrito, React, componentes em PascalCase. Engine sempre em Web Worker.
 - Backend: C# / ASP.NET Core, controllers finos, lógica em services.
 - Idioma da UI: português (pt-BR). Código e identificadores em inglês.
-- Antes de finalizar: `npm run build` em `frontend/` e `dotnet build` em `backend/` devem passar.
+- Antes de finalizar: `npm test`, `npm run lint` e `npm run build` em `frontend/` e `dotnet build` em `backend/` devem passar.

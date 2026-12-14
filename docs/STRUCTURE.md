@@ -14,21 +14,47 @@
 │   ├── index.html
 │   ├── package.json
 │   ├── vite.config.ts
+│   ├── vitest.config.ts
+│   ├── .oxlintrc.json
 │   ├── public/
-│   │   ├── pieces/maestro/   # SVGs das peças Maestro (a adicionar)
-│   │   └── engine/           # stockfish.js/.wasm (a adicionar)
-│   └── src/
-│       ├── main.tsx          # entrada React
-│       ├── App.tsx           # componente raiz
-│       ├── components/       # componentes de UI (Board, menus...)
-│       ├── pages/            # telas: Home, Learn, Play
-│       ├── engine/           # wrapper/worker do Stockfish
-│       ├── data/openings/    # JSON das aberturas e linhas
-│       ├── services/         # progresso (localStorage / API)
-│       └── styles/           # tema do tabuleiro, CSS global
+│   │   ├── pieces/maestro/   # 12 SVGs das peças Maestro (wP..bK)
+│   │   └── engine/           # stockfish-19-lite-single.js e .wasm
+│   ├── src/
+│   │   ├── main.tsx          # entrada React + CSS globais
+│   │   ├── App.tsx           # shell, barra superior e navegação
+│   │   ├── components/
+│   │   │   ├── ChessBoard.tsx        # wrapper Chessground + promoção
+│   │   │   ├── StockfishDialog.tsx   # modal nativo de download/cache
+│   │   │   ├── AboutDialog.tsx       # modal nativo de créditos/licenças
+│   │   │   └── Icons.tsx             # ícones SVG uniformes
+│   │   ├── pages/
+│   │   │   ├── HomePage.tsx          # início, prévia e resumo diário
+│   │   │   ├── LearnPage.tsx         # modo Aprender (teoria + prática)
+│   │   │   └── PlayPage.tsx          # modo Jogar contra Stockfish
+│   │   ├── engine/
+│   │   │   ├── stockfishConfig.ts    # opções UCI, Elo/Skill, parsing
+│   │   │   ├── stockfishCache.ts     # Cache Storage + Blob Worker
+│   │   │   └── stockfishClient.ts    # fila UCI, cancelamento e dispose
+│   │   ├── data/openings/
+│   │   │   ├── types.ts              # tipos das aberturas e linhas
+│   │   │   └── index.ts              # Italiana, Escocesa e Caro-Kann
+│   │   ├── services/
+│   │   │   ├── chessHelpers.ts       # lances legais, promoção, status, PGN
+│   │   │   └── progressService.ts    # revisão diária, desbloqueio e streak
+│   │   └── styles/
+│   │       ├── tokens.css            # paleta e tipografia
+│   │       ├── global.css            # layout, botões, modais e responsividade
+│   │       └── board-maestro.css     # tabuleiro verde e peças Maestro
+│   └── tests/                # suíte Vitest (npm test)
+│       ├── openings.test.ts
+│       ├── learnLogic.test.ts
+│       ├── stockfishConfig.test.ts
+│       ├── stockfishClient.test.ts
+│       └── gameHelpers.test.ts
 └── backend/
     ├── EbaTutor.slnx
-    └── EbaTutor.Api/         # ASP.NET Core Web API
+    └── EbaTutor.Api/         # ASP.NET Core Web API (.NET 10)
+        ├── EbaTutor.Api.csproj
         ├── Program.cs        # configuração e pipeline
         ├── Controllers/      # endpoints HTTP
         └── appsettings.json

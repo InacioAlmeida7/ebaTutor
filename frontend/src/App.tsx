@@ -1,121 +1,106 @@
 import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { AboutDialog } from './components/AboutDialog'
+import { BookOpenIcon, CpuIcon, InfoIcon, KnightMark } from './components/Icons'
+import { HomePage } from './pages/HomePage'
+import { LearnPage } from './pages/LearnPage'
+import { PlayPage } from './pages/PlayPage'
+import { loadProgress, saveProgress, type UserProgress } from './services/progressService'
 
-function App() {
-  const [count, setCount] = useState(0)
+type RouteView = 'home' | 'learn' | 'play'
+
+export function App() {
+  const [view, setView] = useState<RouteView>('home')
+  const [learnOpeningId, setLearnOpeningId] = useState<string | undefined>(undefined)
+  const [aboutOpen, setAboutOpen] = useState<boolean>(false)
+  const [progress, setProgress] = useState<UserProgress>(() => loadProgress())
+
+  function handleUpdateProgress(next: UserProgress) {
+    setProgress(next)
+    saveProgress(next)
+  }
+
+  function handleGoLearn(openingId?: string) {
+    if (openingId) {
+      setLearnOpeningId(openingId)
+    }
+    setView('learn')
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <button
+            type="button"
+            className="brand-btn"
+            onClick={() => setView('home')}
+          >
+            <KnightMark size={22} className="brand-mark" />
+            <span>ebaTutor</span>
+          </button>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+          <nav className="nav-links" aria-label="Navegação principal">
+            <button
+              type="button"
+              className="nav-btn"
+              aria-current={view === 'home' ? 'page' : undefined}
+              onClick={() => setView('home')}
+            >
+              Início
+            </button>
+            <button
+              type="button"
+              className="nav-btn"
+              aria-current={view === 'learn' ? 'page' : undefined}
+              onClick={() => handleGoLearn()}
+            >
+              <BookOpenIcon size={16} />
+              Aprender
+            </button>
+            <button
+              type="button"
+              className="nav-btn"
+              aria-current={view === 'play' ? 'page' : undefined}
+              onClick={() => setView('play')}
+            >
+              <CpuIcon size={16} />
+              Jogar
+            </button>
+            <button
+              type="button"
+              className="nav-btn"
+              onClick={() => setAboutOpen(true)}
+            >
+              <InfoIcon size={16} />
+              Sobre
+            </button>
+          </nav>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      </header>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <main className="main-container">
+        {view === 'home' && (
+          <HomePage
+            progress={progress}
+            onNavigateLearn={handleGoLearn}
+            onNavigatePlay={() => setView('play')}
+          />
+        )}
+        {view === 'learn' && (
+          <LearnPage
+            key={learnOpeningId ?? 'default'}
+            progress={progress}
+            initialOpeningId={learnOpeningId}
+            onUpdateProgress={handleUpdateProgress}
+          />
+        )}
+        {view === 'play' && (
+          <PlayPage progress={progress} onUpdateProgress={handleUpdateProgress} />
+        )}
+      </main>
+
+      <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
+    </div>
   )
 }
 

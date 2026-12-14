@@ -14,7 +14,7 @@ App web gratuito, não comercial, para **treinar aberturas diariamente** e **jog
 - Desfazer, desistir, nova partida, exportar PGN.
 
 ## Modo Aprender
-Aberturas iniciais: **Italiana** (brancas), **Escocesa** (brancas), **Caro-Kann** (pretas).
+Aberturas iniciais (3 linhas cada — linha principal + 2 variações por resposta do adversário): **Italiana** (brancas), **Escocesa** (brancas), **Caro-Kann** (pretas).
 
 - Cada abertura = lista ordenada de **linhas**. 1 lição = 1 linha.
 - Linha 1 é a principal curta; próximas linhas são desvios por respostas diferentes do adversário.
@@ -22,7 +22,7 @@ Aberturas iniciais: **Italiana** (brancas), **Escocesa** (brancas), **Caro-Kann*
   - Escocesa L1: 1.e4 e5 2.Nf3 Nc6 3.d4
   - Caro-Kann L1: 1.e4 c6 2.d4 d5
 - Fluxo: primeira vez → demonstração lance a lance com comentário; depois o usuário repete.
-- Treino: usuário joga seus lances, app responde pelo adversário. Erro → lance desfeito + dica (seta).
+- Treino: usuário joga seus lances, app responde pelo adversário. Erro → lance desfeito + dica (seta). Pedir dica manualmente também conta 1 erro.
 - **Regra diária:** sempre começa pela linha 1 e revisa todas as já liberadas, em ordem.
 - **Liberação:** 0 erros → próxima linha liberada. ≥1 erro → repete a linha até acertar sem erros.
 - Progresso: linhas dominadas, sequência de dias, último treino.

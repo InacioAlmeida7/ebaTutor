@@ -1,0 +1,52 @@
+:root {
+  /* Surfaces — warm forest-charcoal study table harmonizing with Maestro green board */
+  --bg-canvas: #1b1e19;
+  --bg-surface: #232720;
+  --bg-surface-hover: #2a2f27;
+  --bg-recessed: #171a15;
+
+  /* Borders (declare elevation once via subtle hairline) */
+  --border-subtle: #32382e;
+  --border-strong: #464e40;
+
+  /* Text — warm ivory and sage-tinted secondary (never cold gray) */
+  --text-primary: #f0ede4;
+  --text-secondary: #b5baa9;
+  --text-muted: #8f9684;
+
+  /* Brand & interactive accents (Maestro green) */
+  --accent-primary: #86ab62;
+  --accent-primary-hover: #96bc71;
+  --accent-primary-ink: #121610;
+  --accent-tint: rgba(134, 171, 98, 0.14);
+
+  /* Semantic feedback */
+  --feedback-success-bg: rgba(134, 171, 98, 0.14);
+  --feedback-success-border: rgba(134, 171, 98, 0.42);
+  --feedback-success-text: #c8e0b1;
+
+  --feedback-error-bg: rgba(217, 107, 107, 0.14);
+  --feedback-error-border: rgba(217, 107, 107, 0.42);
+  --feedback-error-text: #f5b4b4;
+
+  --feedback-hint-bg: rgba(217, 164, 65, 0.14);
+  --feedback-hint-border: rgba(217, 164, 65, 0.42);
+  --feedback-hint-text: #edd08a;
+
+  /* Focus ring */
+  --focus-ring: #9cc276;
+
+  /* Board colors */
+  --board-light: #eeeed2;
+  --board-dark: #769656;
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radii & Spacing */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+}

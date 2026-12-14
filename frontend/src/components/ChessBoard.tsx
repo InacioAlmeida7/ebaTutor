@@ -1,0 +1,181 @@
+import { useEffect, useRef } from 'react'
+import { Chessground } from 'chessground'
+import type { Api } from 'chessground/api'
+import type { DrawShape } from 'chessground/draw'
+import type { Key } from 'chessground/types'
+import 'chessground/assets/chessground.base.css'
+import '../styles/board-maestro.css'
+import type { PlayerColor } from '../data/openings/types'
+import type { PromotionPiece } from '../services/chessHelpers'
+
+export interface PendingPromotion {
+  from: Key
+  to: Key
+  color: PlayerColor
+}
+
+interface ChessBoardProps {
+  fen: string
+  orientation: PlayerColor
+  turnColor?: PlayerColor
+  dests?: Map<Key, Key[]>
+  movableColor?: PlayerColor | 'both' | undefined
+  lastMove?: [Key, Key]
+  check?: PlayerColor | boolean
+  drawableShapes?: DrawShape[]
+  viewOnly?: boolean
+  staticPreview?: boolean
+  syncNonce?: number
+  onMove?: (from: Key, to: Key) => void
+  pendingPromotion?: PendingPromotion | null
+  onSelectPromotion?: (piece: PromotionPiece) => void
+  onCancelPromotion?: () => void
+}
+
+const PROMOTION_OPTIONS: { piece: PromotionPiece; label: string }[] = [
+  { piece: 'q', label: 'Dama' },
+  { piece: 'r', label: 'Torre' },
+  { piece: 'b', label: 'Bispo' },
+  { piece: 'n', label: 'Cavalo' },
+]
+
+export function ChessBoard({
+  fen,
+  orientation,
+  turnColor = 'white',
+  dests,
+  movableColor,
+  lastMove,
+  check = false,
+  drawableShapes = [],
+  viewOnly = false,
+  staticPreview = false,
+  syncNonce = 0,
+  onMove,
+  pendingPromotion,
+  onSelectPromotion,
+  onCancelPromotion,
+}: ChessBoardProps) {
+  const hostRef = useRef<HTMLDivElement | null>(null)
+  const apiRef = useRef<Api | null>(null)
+  const onMoveRef = useRef(onMove)
+
+  useEffect(() => {
+    onMoveRef.current = onMove
+  }, [onMove])
+
+  useEffect(() => {
+    const el = hostRef.current
+    if (!el) {
+      return
+    }
+
+    const cg = Chessground(el, {
+      orientation,
+      coordinates: true,
+      viewOnly: staticPreview,
+      highlight: {
+        lastMove: true,
+        check: true,
+      },
+      animation: {
+        enabled: true,
+        duration: 160,
+      },
+      movable: {
+        free: false,
+        events: {
+          after: (orig, dest) => {
+            onMoveRef.current?.(orig, dest)
+          },
+        },
+      },
+      drawable: {
+        enabled: false,
+        visible: true,
+      },
+    })
+
+    apiRef.current = cg
+
+    return () => {
+      cg.destroy()
+      apiRef.current = null
+    }
+  }, [orientation, staticPreview])
+
+  useEffect(() => {
+    const cg = apiRef.current
+    if (!cg) {
+      return
+    }
+    cg.set({
+      fen,
+      turnColor,
+      viewOnly: staticPreview,
+      lastMove,
+      check,
+      movable: {
+        free: false,
+        color: viewOnly || staticPreview ? undefined : movableColor,
+        dests: viewOnly || staticPreview ? new Map() : dests,
+        showDests: !viewOnly && !staticPreview,
+      },
+      drawable: {
+        autoShapes: drawableShapes,
+      },
+    })
+  }, [
+    fen,
+    orientation,
+    turnColor,
+    dests,
+    movableColor,
+    lastMove,
+    check,
+    drawableShapes,
+    viewOnly,
+    staticPreview,
+    syncNonce,
+  ])
+
+  const promoColorPrefix = pendingPromotion?.color === 'black' ? 'b' : 'w'
+
+  return (
+    <div className={`board-shell${viewOnly || staticPreview ? ' board-locked' : ''}`}>
+      <div ref={hostRef} role="region" aria-label="Tabuleiro de xadrez" />
+      {pendingPromotion && onSelectPromotion && (
+        <div
+          className="promotion-overlay"
+          role="group"
+          aria-label="Escolher peça de promoção"
+        >
+          <div className="promotion-panel">
+            <p className="promotion-title">Promover peão para:</p>
+            <div className="promotion-choices">
+              {PROMOTION_OPTIONS.map(({ piece, label }) => (
+                <button
+                  key={piece}
+                  type="button"
+                  className="promotion-btn"
+                  aria-label={label}
+                  onClick={() => onSelectPromotion(piece)}
+                >
+                  <img
+                    src={`/pieces/maestro/${promoColorPrefix}${piece.toUpperCase()}.svg`}
+                    alt={label}
+                  />
+                </button>
+              ))}
+            </div>
+            {onCancelPromotion && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onCancelPromotion}>
+                Cancelar
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

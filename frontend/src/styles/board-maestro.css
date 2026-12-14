@@ -1,0 +1,215 @@
+/* Maestro green board theme matching the Lichess green board + Maestro piece set */
+
+.board-shell {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  aspect-ratio: 1 / 1;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid #32382e;
+  background-color: #eeeed2;
+}
+
+.board-shell .cg-wrap {
+  width: 100%;
+  height: 100%;
+}
+
+.board-shell.board-locked .cg-wrap.manipulable cg-board {
+  cursor: default;
+}
+
+/* Crisp 8x8 SVG checkerboard (#eeeed2 light, #769656 dark) */
+.board-shell cg-board {
+  background-color: #eeeed2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect width='8' height='8' fill='%23eeeed2'/%3E%3Cg fill='%23769656'%3E%3Crect x='1' y='0' width='1' height='1'/%3E%3Crect x='3' y='0' width='1' height='1'/%3E%3Crect x='5' y='0' width='1' height='1'/%3E%3Crect x='7' y='0' width='1' height='1'/%3E%3Crect x='0' y='1' width='1' height='1'/%3E%3Crect x='2' y='1' width='1' height='1'/%3E%3Crect x='4' y='1' width='1' height='1'/%3E%3Crect x='6' y='1' width='1' height='1'/%3E%3Crect x='1' y='2' width='1' height='1'/%3E%3Crect x='3' y='2' width='1' height='1'/%3E%3Crect x='5' y='2' width='1' height='1'/%3E%3Crect x='7' y='2' width='1' height='1'/%3E%3Crect x='0' y='3' width='1' height='1'/%3E%3Crect x='2' y='3' width='1' height='1'/%3E%3Crect x='4' y='3' width='1' height='1'/%3E%3Crect x='6' y='3' width='1' height='1'/%3E%3Crect x='1' y='4' width='1' height='1'/%3E%3Crect x='3' y='4' width='1' height='1'/%3E%3Crect x='5' y='4' width='1' height='1'/%3E%3Crect x='7' y='4' width='1' height='1'/%3E%3Crect x='0' y='5' width='1' height='1'/%3E%3Crect x='2' y='5' width='1' height='1'/%3E%3Crect x='4' y='5' width='1' height='1'/%3E%3Crect x='6' y='5' width='1' height='1'/%3E%3Crect x='1' y='6' width='1' height='1'/%3E%3Crect x='3' y='6' width='1' height='1'/%3E%3Crect x='5' y='6' width='1' height='1'/%3E%3Crect x='7' y='6' width='1' height='1'/%3E%3Crect x='0' y='7' width='1' height='1'/%3E%3Crect x='2' y='7' width='1' height='1'/%3E%3Crect x='4' y='7' width='1' height='1'/%3E%3Crect x='6' y='7' width='1' height='1'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Square interaction highlights */
+.board-shell cg-board square.last-move {
+  background-color: rgba(186, 202, 43, 0.56);
+}
+
+.board-shell cg-board square.selected {
+  background-color: rgba(186, 202, 43, 0.72);
+}
+
+.board-shell cg-board square.move-dest {
+  background: radial-gradient(rgba(20, 48, 18, 0.28) 20%, transparent 21%);
+}
+
+.board-shell cg-board square.oc.move-dest {
+  background: radial-gradient(transparent 0%, transparent 78%, rgba(20, 48, 18, 0.34) 79%);
+}
+
+.board-shell cg-board square.move-dest:hover {
+  background: rgba(186, 202, 43, 0.44);
+}
+
+.board-shell cg-board square.check {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(220, 38, 38, 0.95) 0%,
+    rgba(185, 28, 28, 0.8) 34%,
+    rgba(185, 28, 28, 0) 88%
+  );
+}
+
+/* Coordinates matching Lichess green board contrast */
+.board-shell .cg-wrap coords {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.95;
+}
+
+.board-shell .cg-wrap coords.ranks {
+  left: 3px;
+  top: 2px;
+  bottom: 2px;
+  height: auto;
+  width: 14px;
+}
+
+.board-shell .cg-wrap coords.ranks coord {
+  transform: none;
+  line-height: 1;
+}
+
+.board-shell .cg-wrap coords.files {
+  bottom: 2px;
+  left: 0;
+  width: 100%;
+  height: 14px;
+  text-transform: lowercase;
+  text-align: right;
+}
+
+.board-shell .cg-wrap coords.files coord {
+  padding-right: 4px;
+  line-height: 1;
+}
+
+/* Alternating coordinate colors:
+   - White ranks (bottom-up): 1(a1=dark)->light, 2(a2=light)->dark
+   - White files (left-right): a(a1=dark)->light, b(b1=light)->dark
+   - Black ranks (top-down): 1(h1=light)->dark, 2(h2=dark)->light
+   - Black files (row-reverse right-left): a(a8=light)->dark, b(b8=dark)->light */
+.board-shell .orientation-white .ranks :nth-child(odd),
+.board-shell .orientation-white .files :nth-child(odd),
+.board-shell .orientation-black .ranks :nth-child(even),
+.board-shell .orientation-black .files :nth-child(even) {
+  color: #eeeed2;
+}
+
+.board-shell .orientation-white .ranks :nth-child(even),
+.board-shell .orientation-white .files :nth-child(even),
+.board-shell .orientation-black .ranks :nth-child(odd),
+.board-shell .orientation-black .files :nth-child(odd) {
+  color: #769656;
+}
+
+/* Maestro Piece Set (CC BY-SA 4.0 by sadsnake1 via Lichess) */
+.board-shell .cg-wrap piece.pawn.white {
+  background-image: url('/pieces/maestro/wP.svg');
+}
+.board-shell .cg-wrap piece.knight.white {
+  background-image: url('/pieces/maestro/wN.svg');
+}
+.board-shell .cg-wrap piece.bishop.white {
+  background-image: url('/pieces/maestro/wB.svg');
+}
+.board-shell .cg-wrap piece.rook.white {
+  background-image: url('/pieces/maestro/wR.svg');
+}
+.board-shell .cg-wrap piece.queen.white {
+  background-image: url('/pieces/maestro/wQ.svg');
+}
+.board-shell .cg-wrap piece.king.white {
+  background-image: url('/pieces/maestro/wK.svg');
+}
+
+.board-shell .cg-wrap piece.pawn.black {
+  background-image: url('/pieces/maestro/bP.svg');
+}
+.board-shell .cg-wrap piece.knight.black {
+  background-image: url('/pieces/maestro/bN.svg');
+}
+.board-shell .cg-wrap piece.bishop.black {
+  background-image: url('/pieces/maestro/bB.svg');
+}
+.board-shell .cg-wrap piece.rook.black {
+  background-image: url('/pieces/maestro/bR.svg');
+}
+.board-shell .cg-wrap piece.queen.black {
+  background-image: url('/pieces/maestro/bQ.svg');
+}
+.board-shell .cg-wrap piece.king.black {
+  background-image: url('/pieces/maestro/bK.svg');
+}
+
+/* Promotion overlay inside board */
+.promotion-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: rgba(18, 22, 16, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.promotion-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.promotion-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.promotion-choices {
+  display: flex;
+  gap: 8px;
+}
+
+.promotion-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-recessed);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 6px;
+}
+
+.promotion-btn:hover {
+  border-color: var(--accent-primary);
+  background: var(--bg-surface-hover);
+}
+
+.promotion-btn img {
+  width: 40px;
+  height: 40px;
+  display: block;
+}
+
+@media (max-width: 920px) {
+  .board-shell {
+    max-width: 100%;
+  }
+}

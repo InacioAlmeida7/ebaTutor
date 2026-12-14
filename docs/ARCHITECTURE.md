@@ -6,16 +6,17 @@
 | Frontend | Vite + React + TypeScript |
 | Tabuleiro | `chessground` (Lichess) |
 | Regras/validação | `chess.js` |
-| Engine | Stockfish WASM em Web Worker (roda no navegador) |
+| Engine | Stockfish 19 WASM (`lite-single`) em Web Worker |
+| Testes (frontend) | Vitest (`frontend/tests/`) + oxlint |
 | Backend | ASP.NET Core Web API (.NET 10, C#) |
 | Banco (fase 2) | EF Core + SQLite |
 | Auth (fase 2) | JWT |
 
 ## Decisões
-- Engine roda **no cliente**: zero custo de servidor, sem impacto de performance no backend.
-- Fase 1 funciona só com o frontend (`localStorage`). Backend entra na fase 2 para contas/progresso.
-- Aberturas definidas em JSON (`frontend/src/data/openings/`), depois servidas pela API (`/api/openings`).
-- Stockfish multi-thread exige headers COOP/COEP (configurar no Vite e na hospedagem).
+- **Engine no cliente:** usa `stockfish-19-lite-single.js` + `.wasm` (~1,87 MB com NNUE embutida), hospedados em `frontend/public/engine/`. Por ser *single-threaded*, funciona em qualquer host estático sem exigir cabeçalhos COOP/COEP.
+- **Cache local da engine:** na primeira vez no modo Jogar, o usuário confirma o download em `<dialog>` nativo; os arquivos são gravados na `Cache Storage` (`ebatutor-stockfish-v1`) e carregados via Blob Worker nas partidas seguintes.
+- **Fase 1 vs Fase 2:** Fase 1 roda 100% no navegador com `localStorage` (`ebatutor_progress_v1`). A API C# entra na Fase 2 para contas e sincronização.
+- **Git SHA-256 + .NET 10:** `EbaTutor.Api.csproj` define `<EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>` para compatibilidade do SourceLink com hashes SHA-256.
 
 ## Endpoints planejados (backend)
 - `GET /api/openings` — lista de aberturas e linhas
@@ -25,5 +26,6 @@
 ## Rodar localmente
 ```
 cd frontend && npm install && npm run dev     # http://localhost:5173
+cd frontend && npm test                       # suíte Vitest
 cd backend && dotnet run --project EbaTutor.Api
 ```

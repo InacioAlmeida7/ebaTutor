@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildGoCommand,
+  buildStrengthCommands,
+  clampRating,
+  getStrengthDescription,
+  parseBestMove,
+} from '../src/engine/stockfishConfig'
+
+describe('Stockfish UCI config & response parsing', () => {
+  it('clamps rating between 800 and 3000', () => {
+    expect(clampRating(400)).toBe(800)
+    expect(clampRating(3500)).toBe(3000)
+    expect(clampRating(Number.NaN)).toBe(1350)
+    expect(clampRating(1524.6)).toBe(1525)
+  })
+
+  it('uses Skill Level below 1320 and UCI_LimitStrength at >= 1320', () => {
+    const beginner = buildStrengthCommands(900)
+    expect(beginner).toContain('setoption name UCI_LimitStrength value false')
+    expect(beginner).toContain('setoption name Skill Level value 0')
+
+    const elo = buildStrengthCommands(1600)
+    expect(elo).toContain('setoption name UCI_LimitStrength value true')
+    expect(elo).toContain('setoption name UCI_Elo value 1600')
+    expect(getStrengthDescription(1600)).toBe('UCI Elo 1600')
+  })
+
+  it('keeps browser movetime responsive across ratings', () => {
+    expect(buildGoCommand(900)).toBe('go depth 3 movetime 250')
+    expect(buildGoCommand(1500)).toBe('go movetime 350')
+    expect(buildGoCommand(2000)).toBe('go movetime 550')
+    expect(buildGoCommand(2600)).toBe('go movetime 800')
+  })
+
+  it('parses bestmove UCI lines cleanly', () => {
+    expect(parseBestMove('bestmove e2e4 ponder e7e5')).toBe('e2e4')
+    expect(parseBestMove('bestmove e7e8q')).toBe('e7e8q')
+    expect(parseBestMove('bestmove (none)')).toBeNull()
+    expect(parseBestMove('info depth 10 score cp 24')).toBeNull()
+  })
+})
