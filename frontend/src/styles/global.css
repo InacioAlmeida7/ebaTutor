@@ -1533,6 +1533,40 @@ dialog.modal-dialog[open] {
   }
 }
 
+.theory-arrow-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.theory-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.theory-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.theory-dot--next {
+  background: #2f9e44;
+}
+
+.theory-dot--control {
+  background: #3b82f6;
+}
+
+.theory-dot--attack {
+  background: #dc3545;
+}
+
 @media (max-width: 920px) {
   .workspace-grid,
   .workspace-grid.workspace-learn,

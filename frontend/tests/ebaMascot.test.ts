@@ -10,9 +10,9 @@ import {
 } from '../src/services/ebaMascot'
 
 describe('Eba mascot 3-tier personality & transparent assets', () => {
-  it('progresses from goofy (0) to disappointed (1-2) to disturbed (>=3)', () => {
+  it('progresses from goofy (0-1) to disappointed (2) to disturbed (>=3)', () => {
     expect(getEbaMood(0)).toBe('goofy')
-    expect(getEbaMood(1)).toBe('disappointed')
+    expect(getEbaMood(1)).toBe('goofy')
     expect(getEbaMood(2)).toBe('disappointed')
     expect(getEbaMood(3)).toBe('disturbed')
     expect(getEbaMood(5)).toBe('disturbed')
@@ -55,7 +55,7 @@ describe('Eba mascot 3-tier personality & transparent assets', () => {
     expect(seen.size).toBe(6)
   })
 
-  it('shows disappointed on 1-2 errors and disturbed threats starting at 3 errors', () => {
+  it('stays goofy on 1st error, turns disappointed on 2nd, disturbed on 3rd+, and recovers on correct', () => {
     const idleGoofy = getEbaPracticeMessage({
       errors: 0,
       lastEvent: 'idle',
@@ -70,16 +70,24 @@ describe('Eba mascot 3-tier personality & transparent assets', () => {
       playerTurn: true,
       seed: 0,
     })
-    expect(firstError.mood).toBe('disappointed')
-    expect(firstError.text).toBe('Você escorregou? Por favor, siga a minha aula.')
+    expect(firstError.mood).toBe('goofy')
 
     const secondError = getEbaPracticeMessage({
       errors: 2,
       lastEvent: 'wrong',
       playerTurn: true,
-      seed: 1,
+      seed: 0,
     })
     expect(secondError.mood).toBe('disappointed')
+    expect(secondError.text).toBe('Você escorregou? Por favor, siga a minha aula.')
+
+    const recovered = getEbaPracticeMessage({
+      errors: 0,
+      lastEvent: 'correct',
+      playerTurn: true,
+      seed: 0,
+    })
+    expect(recovered.mood).toBe('goofy')
 
     const threats = new Set<string>()
     for (let s = 0; s < 7; s += 1) {
@@ -96,10 +104,13 @@ describe('Eba mascot 3-tier personality & transparent assets', () => {
     expect(threats.size).toBe(7)
   })
 
-  it('matches result tone across goofy (0), disappointed (1-2), and disturbed (3+)', () => {
+  it('matches result tone across goofy (0-1), disappointed (2), and disturbed (3+)', () => {
     expect(
       getEbaResultMessage({ passed: true, errors: 0, unlockedNewLine: true }).mood,
     ).toBe('goofy')
+
+    const oneErr = getEbaResultMessage({ passed: false, errors: 1, unlockedNewLine: false })
+    expect(oneErr.mood).toBe('goofy')
 
     const mild = getEbaResultMessage({ passed: false, errors: 2, unlockedNewLine: false })
     expect(mild.mood).toBe('disappointed')

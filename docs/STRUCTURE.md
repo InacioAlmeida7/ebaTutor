@@ -59,6 +59,7 @@
 │   │   │   ├── chessHelpers.ts       # lances legais, promoção, status, PGN e delays
 │   │   │   ├── ebaMascot.ts          # 3 personalidades, falas e pré-carregamento do Eba
 │   │   │   ├── gameReview.ts         # classificação ao vivo/pós-partida e UCI→SAN
+│   │   │   ├── learnTheoryArrows.ts  # setas de apoio (ataque/controle/próximo) na teoria
 │   │   │   ├── progressService.ts    # revisão diária, desbloqueio e streak
 │   │   │   └── soundService.ts       # áudio Web Audio API com warmup e disparo síncrono
 │   │   └── styles/
@@ -76,6 +77,7 @@
 │       ├── neuralEngine.test.ts
 │       ├── openingBook.test.ts
 │       ├── gameReview.test.ts
+│       ├── learnTheoryArrows.test.ts
 │       └── ebaMascot.test.ts
 └── backend/
     ├── EbaTutor.slnx

@@ -18,6 +18,7 @@ import {
 import { getOpeningById, OPENINGS } from '../data/openings'
 import type { OpeningDefinition, OpeningLine, PlayerColor } from '../data/openings/types'
 import { getLegalDests, LEARN_REPLY_DELAY_MS } from '../services/chessHelpers'
+import { getDemoSupportShapes } from '../services/learnTheoryArrows'
 import {
   getEbaDemoIntro,
   getEbaMoveExplanation,
@@ -113,7 +114,9 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
     activeLine.moves.length > 0 ? 1 : 0,
   )
   const [practicePly, setPracticePly] = useState<number>(0)
+  const [practiceViewPly, setPracticeViewPly] = useState<number | null>(null)
   const [practiceErrors, setPracticeErrors] = useState<number>(0)
+  const [moodErrors, setMoodErrors] = useState<number>(0)
   const [lastPracticeEvent, setLastPracticeEvent] = useState<'idle' | 'correct' | 'wrong' | 'hint'>('idle')
   const [speechSeed, setSpeechSeed] = useState<number>(0)
   const [practiceAttemptId, setPracticeAttemptId] = useState<number>(0)
@@ -152,7 +155,9 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
     setPhase(targetPhase)
     setDemoStep(line.moves.length > 0 ? 1 : 0)
     setPracticePly(0)
+    setPracticeViewPly(null)
     setPracticeErrors(0)
+    setMoodErrors(0)
     setLastPracticeEvent('idle')
     setSpeechSeed(0)
     setPracticeAttemptId((n) => n + 1)
@@ -223,6 +228,7 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
         }
       }
       setPracticePly(nextPly)
+      setPracticeViewPly(null)
       if (nextPly >= snap.activeLine.moves.length) {
         const outcome = completeLinePractice(
           snap.progress,
@@ -256,13 +262,152 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
       playChessSound('error')
       setShowHintArrow(true)
       setPracticeErrors((prev) => prev + 1)
+      setMoodErrors((prev) => prev + 1)
       setLastPracticeEvent('hint')
-      setSpeechSeed((n) => (practiceErrors === 0 ? 0 : n + 1))
+      setSpeechSeed((n) => (moodErrors === 1 ? 0 : n + 1))
     }
   }
 
+  function playLineMoveSoundAtPly(line: OpeningLine, plyIndex: number) {
+    const san = line.moves[plyIndex]?.san
+    if (!san) {
+      return
+    }
+    const { chess: beforeChess } = buildPositionAtPly(line, plyIndex)
+    const move = beforeChess.move(san)
+    if (move) {
+      playChessSound(
+        classifyMoveSound(move, beforeChess.isCheckmate(), beforeChess.inCheck()),
+        { isCapture: Boolean(move.captured) },
+      )
+    }
+  }
+
+  function handleDemoPrev() {
+    setDemoStep((s) => Math.max(0, s - 1))
+  }
+
+  function handleDemoNext() {
+    const nextStep = Math.min(activeLine.moves.length, demoStep + 1)
+    if (nextStep > demoStep) {
+      playLineMoveSoundAtPly(activeLine, demoStep)
+    }
+    setDemoStep(nextStep)
+  }
+
+  function handlePracticePrev() {
+    const currentView = practiceViewPly !== null ? Math.min(practiceViewPly, practicePly) : practicePly
+    if (currentView > 0) {
+      setPracticeViewPly(currentView - 1)
+    }
+  }
+
+  function handlePracticeNext() {
+    if (practiceViewPly !== null && practiceViewPly < practicePly) {
+      playLineMoveSoundAtPly(activeLine, practiceViewPly)
+      const nextView = practiceViewPly + 1
+      setPracticeViewPly(nextView >= practicePly ? null : nextView)
+      return
+    }
+
+    if (practicePly >= activeLine.moves.length) {
+      return
+    }
+
+    playLineMoveSoundAtPly(activeLine, practicePly)
+    const nextPly = practicePly + 1
+    const wasPlayerTurn = isPlayerPly(practicePly, opening.playerColor)
+    const nextErrors = wasPlayerTurn ? practiceErrors + 1 : practiceErrors
+
+    setPracticeMessage(null)
+    setShowHintArrow(false)
+    setPracticeViewPly(null)
+    setPracticePly(nextPly)
+
+    if (wasPlayerTurn) {
+      setPracticeErrors(nextErrors)
+      setMoodErrors(0)
+      setLastPracticeEvent('correct')
+      setSpeechSeed((n) => n + 1)
+    }
+
+    if (nextPly >= activeLine.moves.length) {
+      finishLine(nextErrors)
+    }
+  }
+
+  const keyNavRef = useRef({
+    onLeft: () => {},
+    onRight: () => {},
+    onHome: () => {},
+    onEnd: () => {},
+  })
+
+  useEffect(() => {
+    keyNavRef.current = {
+      onLeft: () => {
+        if (phase === 'demo') {
+          handleDemoPrev()
+        } else if (phase === 'practice') {
+          handlePracticePrev()
+        }
+      },
+      onRight: () => {
+        if (phase === 'demo') {
+          handleDemoNext()
+        } else if (phase === 'practice') {
+          handlePracticeNext()
+        }
+      },
+      onHome: () => {
+        if (phase === 'demo') {
+          setDemoStep(0)
+        } else if (phase === 'practice' && practicePly > 0) {
+          setPracticeViewPly(0)
+        }
+      },
+      onEnd: () => {
+        if (phase === 'demo') {
+          setDemoStep(activeLine.moves.length)
+        } else if (phase === 'practice') {
+          setPracticeViewPly(null)
+        }
+      },
+    }
+  })
+
+  useEffect(() => {
+    if (selectedOpeningId === null) {
+      return
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+      ) {
+        return
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        keyNavRef.current.onLeft()
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        keyNavRef.current.onRight()
+      } else if (event.key === 'Home') {
+        event.preventDefault()
+        keyNavRef.current.onHome()
+      } else if (event.key === 'End') {
+        event.preventDefault()
+        keyNavRef.current.onEnd()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [selectedOpeningId])
+
   function handlePlayerMove(from: Key, to: Key) {
-    if (phase !== 'practice') {
+    if (phase !== 'practice' || (practiceViewPly !== null && practiceViewPly < practicePly)) {
       return
     }
     if (practicePly >= activeLine.moves.length || !isPlayerPly(practicePly, opening.playerColor)) {
@@ -289,6 +434,8 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
       )
       setPracticeMessage(null)
       setShowHintArrow(false)
+      setMoodErrors(0)
+      setPracticeViewPly(null)
       setLastPracticeEvent('correct')
       setSpeechSeed((n) => n + 1)
       const nextPly = practicePly + 1
@@ -299,19 +446,25 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
     } else {
       playChessSound('error')
       setPracticeErrors((prev) => prev + 1)
+      setMoodErrors((prev) => prev + 1)
       setLastPracticeEvent('wrong')
-      setSpeechSeed((n) => (practiceErrors === 0 ? 0 : n + 1))
+      setSpeechSeed((n) => (moodErrors === 1 ? 0 : n + 1))
       setShowHintArrow(true)
       setPracticeMessage('Lance incorreto — siga a seta no tabuleiro.')
       setBoardSyncNonce((n) => n + 1)
     }
   }
 
+  const isReviewingPracticeHistory =
+    phase === 'practice' && practiceViewPly !== null && practiceViewPly < practicePly
+
   const currentPly =
     phase === 'demo'
       ? demoStep
       : phase === 'practice'
-        ? practicePly
+        ? practiceViewPly !== null
+          ? Math.min(practiceViewPly, practicePly)
+          : practicePly
         : activeLine.moves.length
 
   const boardPosition = useMemo(
@@ -320,28 +473,29 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
   )
 
   const legalDests = useMemo(
-    () => (phase === 'practice' ? getLegalDests(boardPosition.chess) : new Map<Key, Key[]>()),
-    [phase, boardPosition],
+    () =>
+      phase === 'practice' && !isReviewingPracticeHistory
+        ? getLegalDests(boardPosition.chess)
+        : new Map<Key, Key[]>(),
+    [phase, isReviewingPracticeHistory, boardPosition],
   )
 
   const drawableShapes: DrawShape[] = useMemo(() => {
-    if (phase === 'demo' && demoStep < activeLine.moves.length) {
-      const nextExpected = getExpectedMoveDetails(activeLine, demoStep)
-      if (nextExpected) {
-        return [{ orig: nextExpected.from, dest: nextExpected.to, brush: 'demo' }]
-      }
+    if (phase === 'demo') {
+      return getDemoSupportShapes(activeLine, demoStep)
     }
-    if (phase === 'practice' && showHintArrow) {
+    if (phase === 'practice' && !isReviewingPracticeHistory && showHintArrow) {
       const expected = getExpectedMoveDetails(activeLine, practicePly)
       if (expected) {
         return [{ orig: expected.from, dest: expected.to, brush: 'hint' }]
       }
     }
     return []
-  }, [phase, demoStep, activeLine, showHintArrow, practicePly])
+  }, [phase, demoStep, activeLine, isReviewingPracticeHistory, showHintArrow, practicePly])
 
   const playerTurnNow =
     phase === 'practice' &&
+    !isReviewingPracticeHistory &&
     practicePly < activeLine.moves.length &&
     isPlayerPly(practicePly, opening.playerColor)
 
@@ -372,7 +526,7 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
     : getEbaDemoIntro(activeLine.name)
 
   const ebaPractice = getEbaPracticeMessage({
-    errors: practiceErrors,
+    errors: moodErrors,
     lastEvent: lastPracticeEvent,
     playerTurn: playerTurnNow,
     seed: speechSeed,
@@ -450,7 +604,7 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
           lastMove={boardPosition.lastMove}
           check={boardPosition.chess.inCheck() ? turnColor : false}
           drawableShapes={drawableShapes}
-          viewOnly={phase !== 'practice'}
+          viewOnly={phase !== 'practice' || isReviewingPracticeHistory}
           syncNonce={boardSyncNonce}
           onMove={handlePlayerMove}
         />
@@ -504,7 +658,7 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
                   type="button"
                   className="btn btn-sm"
                   disabled={demoStep <= 0}
-                  onClick={() => setDemoStep((s) => Math.max(0, s - 1))}
+                  onClick={handleDemoPrev}
                 >
                   <ChevronLeftIcon size={16} />
                   Anterior
@@ -513,23 +667,7 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
                   type="button"
                   className="btn btn-sm"
                   disabled={demoStep >= activeLine.moves.length}
-                  onClick={() => {
-                    const nextStep = Math.min(activeLine.moves.length, demoStep + 1)
-                    if (nextStep > demoStep) {
-                      const { chess: demoChess } = buildPositionAtPly(activeLine, demoStep)
-                      const san = activeLine.moves[demoStep]?.san
-                      if (san) {
-                        const m = demoChess.move(san)
-                        if (m) {
-                          playChessSound(
-                            classifyMoveSound(m, demoChess.isCheckmate(), demoChess.inCheck()),
-                            { isCapture: Boolean(m.captured) },
-                          )
-                        }
-                      }
-                    }
-                    setDemoStep(nextStep)
-                  }}
+                  onClick={handleDemoNext}
                 >
                   Próximo
                   <ChevronRightIcon size={16} />
@@ -543,6 +681,21 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
                   Praticar esta linha
                 </button>
               </div>
+
+              <div className="theory-arrow-legend" aria-label="Legenda das setas de apoio">
+                <span className="theory-legend-item">
+                  <span className="theory-dot theory-dot--next" aria-hidden="true" />
+                  Próximo lance
+                </span>
+                <span className="theory-legend-item">
+                  <span className="theory-dot theory-dot--control" aria-hidden="true" />
+                  Casas controladas / apoiadas
+                </span>
+                <span className="theory-legend-item">
+                  <span className="theory-dot theory-dot--attack" aria-hidden="true" />
+                  Alvos atacados
+                </span>
+              </div>
             </>
           )}
 
@@ -551,9 +704,11 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
               <EbaTutorCard mood={ebaPractice.mood} message={ebaPractice.text} />
 
               <p className="muted-text">
-                {playerTurnNow
-                  ? 'Faça o seu próximo lance no tabuleiro.'
-                  : 'Aguardando resposta…'}
+                {isReviewingPracticeHistory
+                  ? `Visualizando lance ${currentPly}/${practicePly} — use Próximo (→) para retornar.`
+                  : playerTurnNow
+                    ? 'Faça o seu próximo lance no tabuleiro.'
+                    : 'Aguardando resposta…'}
               </p>
 
               {practiceMessage && (
@@ -569,6 +724,29 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
                   <span>Dica exibida no tabuleiro (+1 erro).</span>
                 </div>
               )}
+
+              <div className="btn-row" role="group" aria-label="Navegação na prática">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={currentPly <= 0}
+                  onClick={handlePracticePrev}
+                  title="Voltar um lance (seta esquerda)"
+                >
+                  <ChevronLeftIcon size={16} />
+                  Anterior
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={practicePly >= activeLine.moves.length && !isReviewingPracticeHistory}
+                  onClick={handlePracticeNext}
+                  title="Avançar um lance (seta direita)"
+                >
+                  Próximo
+                  <ChevronRightIcon size={16} />
+                </button>
+              </div>
 
               <div className="btn-row">
                 <button

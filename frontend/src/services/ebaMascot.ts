@@ -30,7 +30,7 @@ export function getEbaMood(errorCount: number): EbaMood {
   if (errorCount >= 3) {
     return 'disturbed'
   }
-  if (errorCount >= 1) {
+  if (errorCount >= 2) {
     return 'disappointed'
   }
   return 'goofy'
@@ -155,9 +155,15 @@ const ZERO_ERROR_IDLE_GOOFY = [
 ]
 
 const ZERO_ERROR_CORRECT_GOOFY = [
-  'ISSOOO!! mto bom!! vc acertou di primeira au au!! continua assim!!',
+  'ISSOOO!! mto bom!! vc acertou au au!! continua assim!!',
   'eba eba!! jogou igual mestre do xadres hihi!! vamo pro proximo lance!!',
   'au au!! q orgulho do meu aluno!! mandou mto bem nessa pessinha!!',
+]
+
+const FIRST_ERROR_GOOFY = [
+  'opa!! escorregou o dedinho na pessinha ne amigao?? olha a setinha e tenta di novo hihi!',
+  'ihhh quase!! essa casinha nao era a certa nao, segue a seta q o Eba confia au au!',
+  'calma q acontece hihi!! o ponei tropeço, mas eh so corrigir o lance olhando a seta!',
 ]
 
 export function getEbaPracticeMessage(params: {
@@ -173,7 +179,7 @@ export function getEbaPracticeMessage(params: {
   }
 
   if (mood === 'disappointed') {
-    const idx = Math.abs(params.seed + params.errors - 1) % DISAPPOINTED_LINES.length
+    const idx = Math.abs(params.seed + params.errors - 2) % DISAPPOINTED_LINES.length
     return { mood: 'disappointed', text: DISAPPOINTED_LINES[idx] }
   }
 
@@ -182,6 +188,11 @@ export function getEbaPracticeMessage(params: {
       mood: 'goofy',
       text: 'calma q o adversario ta pensando... ja ja eh tua veis au au!!',
     }
+  }
+
+  if (params.lastEvent === 'wrong' || params.lastEvent === 'hint') {
+    const idx = Math.abs(params.seed) % FIRST_ERROR_GOOFY.length
+    return { mood: 'goofy', text: FIRST_ERROR_GOOFY[idx] }
   }
 
   if (params.lastEvent === 'correct') {
@@ -218,8 +229,15 @@ export function getEbaResultMessage(params: {
     }
   }
 
+  if (params.errors >= 2) {
+    return {
+      mood: 'disappointed',
+      text: `Você teve ${params.errors} erros. Você escorregou? Por favor, repita a linha e siga a minha aula.`,
+    }
+  }
+
   return {
-    mood: 'disappointed',
-    text: `Você teve ${params.errors} ${params.errors === 1 ? 'erro' : 'erros'}. Você escorregou? Por favor, repita a linha e siga a minha aula.`,
+    mood: 'goofy',
+    text: 'quase perfeitu amigao!! teve so 1 errinho, repete rapidinho com zero erros p desblokear a proxima au au!!',
   }
 }
