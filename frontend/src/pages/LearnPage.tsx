@@ -17,12 +17,13 @@ import {
 } from '../components/Icons'
 import { getOpeningById, OPENINGS } from '../data/openings'
 import type { OpeningDefinition, OpeningLine, PlayerColor } from '../data/openings/types'
-import { getLegalDests } from '../services/chessHelpers'
+import { getLegalDests, LEARN_REPLY_DELAY_MS } from '../services/chessHelpers'
 import {
   getEbaDemoIntro,
   getEbaMoveExplanation,
   getEbaPracticeMessage,
   getEbaResultMessage,
+  preloadEbaImages,
 } from '../services/ebaMascot'
 import {
   completeLinePractice,
@@ -134,6 +135,10 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
   })
 
   useEffect(() => {
+    preloadEbaImages()
+  }, [])
+
+  useEffect(() => {
     latestRef.current = {
       progress,
       opening,
@@ -233,7 +238,7 @@ export function LearnPage({ progress, initialOpeningId, onUpdateProgress }: Lear
         })
         setPhase('result')
       }
-    }, 260)
+    }, LEARN_REPLY_DELAY_MS)
 
     return () => {
       window.clearTimeout(timer)

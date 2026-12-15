@@ -20,8 +20,12 @@ const SOUND_URLS: Record<BufferKey, string> = {
   restart: '/sounds/Restart.mp3',
 }
 
+const ALL_KEYS: BufferKey[] = ['move', 'capture', 'error', 'restart', 'victory', 'defeat']
+
 let soundEnabled = true
 let audioCtx: AudioContext | null = null
+const rawBytesCache = new Map<BufferKey, ArrayBuffer>()
+const inFlightRawBytes = new Map<BufferKey, Promise<ArrayBuffer | null>>()
 const bufferCache = new Map<BufferKey, AudioBuffer>()
 const inFlightBuffers = new Map<BufferKey, Promise<AudioBuffer | null>>()
 
@@ -81,7 +85,43 @@ function getAudioContext(): AudioContext | null {
   }
 }
 
-function loadBuffer(ctx: AudioContext, key: BufferKey): Promise<AudioBuffer | null> {
+function fetchRawBytes(key: BufferKey): Promise<ArrayBuffer | null> {
+  const cached = rawBytesCache.get(key)
+  if (cached) {
+    return Promise.resolve(cached)
+  }
+  const existing = inFlightRawBytes.get(key)
+  if (existing) {
+    return existing
+  }
+  if (typeof fetch !== 'function') {
+    return Promise.resolve(null)
+  }
+
+  const task = (async (): Promise<ArrayBuffer | null> => {
+    try {
+      const response = await fetch(SOUND_URLS[key])
+      if (!response.ok) {
+        return null
+      }
+      const raw = await response.arrayBuffer()
+      rawBytesCache.set(key, raw)
+      return raw
+    } catch {
+      return null
+    } finally {
+      inFlightRawBytes.delete(key)
+    }
+  })()
+
+  inFlightRawBytes.set(key, task)
+  return task
+}
+
+function loadBuffer(
+  decoder: Pick<BaseAudioContext, 'decodeAudioData'>,
+  key: BufferKey,
+): Promise<AudioBuffer | null> {
   const cached = bufferCache.get(key)
   if (cached) {
     return Promise.resolve(cached)
@@ -93,12 +133,12 @@ function loadBuffer(ctx: AudioContext, key: BufferKey): Promise<AudioBuffer | nu
 
   const task = (async (): Promise<AudioBuffer | null> => {
     try {
-      const response = await fetch(SOUND_URLS[key])
-      if (!response.ok) {
+      const raw = await fetchRawBytes(key)
+      if (!raw) {
         return null
       }
-      const raw = await response.arrayBuffer()
-      const decoded = await ctx.decodeAudioData(raw)
+      // Clone slice because Web Audio decodeAudioData detaches its input ArrayBuffer
+      const decoded = await decoder.decodeAudioData(raw.slice(0))
       bufferCache.set(key, decoded)
       return decoded
     } catch {
@@ -112,17 +152,43 @@ function loadBuffer(ctx: AudioContext, key: BufferKey): Promise<AudioBuffer | nu
   return task
 }
 
+/**
+ * Prefetch and pre-decode sound assets before the first move so first-move audio
+ * plays synchronously without fetch/decode latency or browser autoplay warnings.
+ */
+export function warmupSounds(): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+  const OfflineCtor = (
+    window as Window & { OfflineAudioContext?: typeof OfflineAudioContext }
+  ).OfflineAudioContext
+
+  if (OfflineCtor) {
+    try {
+      const offline = new OfflineCtor(1, 1, 44_100)
+      for (const key of ALL_KEYS) {
+        void loadBuffer(offline, key)
+      }
+      return
+    } catch {
+      // Fall through to byte prefetch
+    }
+  }
+
+  for (const key of ALL_KEYS) {
+    void fetchRawBytes(key)
+  }
+}
+
 export function preloadSounds(): void {
   const ctx = getAudioContext()
   if (!ctx) {
     return
   }
-  void loadBuffer(ctx, 'move')
-  void loadBuffer(ctx, 'capture')
-  void loadBuffer(ctx, 'error')
-  void loadBuffer(ctx, 'victory')
-  void loadBuffer(ctx, 'defeat')
-  void loadBuffer(ctx, 'restart')
+  for (const key of ALL_KEYS) {
+    void loadBuffer(ctx, key)
+  }
 }
 
 export function unlockAudio(): void {
@@ -299,7 +365,10 @@ export function playChessSound(
               : 'move'
 
   const cached = bufferCache.get(bufferKey)
-  if (ctx.state === 'running' && cached) {
+  if (cached) {
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => undefined)
+    }
     dispatchSound(ctx, kind, cached)
     return
   }
@@ -308,7 +377,7 @@ export function playChessSound(
     if (ctx.state === 'suspended') {
       await ctx.resume().catch(() => undefined)
     }
-    const buf = cached ?? (await loadBuffer(ctx, bufferKey))
+    const buf = await loadBuffer(ctx, bufferKey)
     dispatchSound(ctx, kind, buf)
   })()
 }

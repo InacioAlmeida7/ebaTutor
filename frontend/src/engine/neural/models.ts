@@ -12,11 +12,24 @@ export interface NeuralModelSpec {
   url: string
   sizeBytes: number
   temperature: number
+  hostedOnSite: boolean
 }
 
 export const NEURAL_CACHE_NAME = 'ebatutor-neural-models-v1'
 
 export const MAIA_RATINGS = [1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900] as const
+
+const MAIA_SIZE_BY_RATING: Record<number, number> = {
+  1100: 3_484_716,
+  1200: 3_483_901,
+  1300: 3_483_901,
+  1400: 3_483_901,
+  1500: 3_484_716,
+  1600: 3_483_901,
+  1700: 3_483_901,
+  1800: 3_483_901,
+  1900: 3_484_716,
+}
 
 export const MAIA_MODELS: NeuralModelSpec[] = MAIA_RATINGS.map((rating) => ({
   id: `maia-${rating}`,
@@ -24,11 +37,14 @@ export const MAIA_MODELS: NeuralModelSpec[] = MAIA_RATINGS.map((rating) => ({
   name: `Maia ${rating}`,
   shortLabel: `${rating}`,
   eloLabel: `${rating} Elo humano`,
-  description: `Rede neural treinada em partidas humanas de ${rating} Elo.`,
-  url: `https://huggingface.co/lczerolens/maia-${rating}/resolve/main/model.onnx`,
-  sizeBytes: 3_484_716,
+  description: `Rede neural treinada em partidas humanas de ${rating} Elo (hospedada na Vercel).`,
+  url: `/models/maia-${rating}.onnx`,
+  sizeBytes: MAIA_SIZE_BY_RATING[rating] ?? 3_484_716,
   temperature: 0.25,
+  hostedOnSite: true,
 }))
+
+export const MAIA_TOTAL_BYTES = MAIA_MODELS.reduce((sum, m) => sum + m.sizeBytes, 0)
 
 export const LC0_MODELS: NeuralModelSpec[] = [
   {
@@ -41,6 +57,7 @@ export const LC0_MODELS: NeuralModelSpec[] = [
     url: 'https://huggingface.co/lczerolens/tinygyal-8/resolve/main/model.onnx',
     sizeBytes: 1_229_348,
     temperature: 0.15,
+    hostedOnSite: false,
   },
   {
     id: 'lc0-10-4238',
@@ -52,6 +69,7 @@ export const LC0_MODELS: NeuralModelSpec[] = [
     url: 'https://huggingface.co/lczerolens/lc0-10-4238/resolve/main/model.onnx',
     sizeBytes: 15_152_179,
     temperature: 0.08,
+    hostedOnSite: false,
   },
   {
     id: 't1-256x10',
@@ -63,10 +81,13 @@ export const LC0_MODELS: NeuralModelSpec[] = [
     url: 'https://huggingface.co/lczerolens/t1-256x10-distilled-swa-2432500/resolve/main/model.onnx',
     sizeBytes: 80_896_651,
     temperature: 0.05,
+    hostedOnSite: false,
   },
 ]
 
 export const ALL_NEURAL_MODELS: NeuralModelSpec[] = [...MAIA_MODELS, ...LC0_MODELS]
+
+export const ALL_NEURAL_TOTAL_BYTES = ALL_NEURAL_MODELS.reduce((sum, m) => sum + m.sizeBytes, 0)
 
 export function getMaiaModel(rating: number): NeuralModelSpec {
   const rounded = Math.round(rating / 100) * 100

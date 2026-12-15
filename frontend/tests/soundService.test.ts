@@ -137,5 +137,10 @@ describe('Chess sound classification & toggle', () => {
     expect((playedSources[2].buffer as { byteLength: number }).byteLength).toBe(36813)
     expect((playedSources[3].buffer as { byteLength: number }).byteLength).toBe(39141)
     expect((playedSources[4].buffer as { byteLength: number }).byteLength).toBe(35181)
+
+    // Subsequent buffered move sound dispatches immediately with zero async delay
+    const countBefore = playedSources.length
+    playChessSound('move')
+    expect(playedSources.length).toBe(countBefore + 1)
   })
 })

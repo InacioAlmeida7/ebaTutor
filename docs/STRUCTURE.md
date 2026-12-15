@@ -18,7 +18,8 @@
 │   ├── vercel.json
 │   ├── .oxlintrc.json
 │   ├── public/
-│   │   ├── mascot/           # eba-happy.png, eba-disappointed.png, eba-disturbed.png (PNGs transparentes)
+│   │   ├── mascot/           # eba-happy.png, eba-disappointed.png, eba-disturbed.png (PNGs otimizados)
+│   │   ├── models/           # maia-1100.onnx .. maia-1900.onnx (9 modelos Maia hospedados no site)
 │   │   ├── pieces/maestro/   # 12 SVGs das peças Maestro (wP..bK)
 │   │   ├── sounds/           # Move.mp3, Capture.mp3, Error.mp3, Victory.mp3, Defeat.mp3, Restart.mp3
 │   │   └── engine/           # stockfish-19-lite-single.js e .wasm
@@ -48,15 +49,16 @@
 │   │   │       ├── modelCache.ts     # download streaming + Cache Storage
 │   │   │       ├── neuralWorker.ts   # Web Worker ONNX Runtime (WebGPU/WASM)
 │   │   │       └── neuralClient.ts   # ciclo de vida do worker neural
+│   │   ├── data/openingBook.ts       # livro de aberturas curado + ECO para Jogada de livro
 │   │   ├── data/openings/
 │   │   │   ├── types.ts              # tipos das aberturas e linhas
 │   │   │   └── index.ts              # Italiana, Escocesa e Caro-Kann
 │   │   ├── services/
-│   │   │   ├── chessHelpers.ts       # lances legais, promoção, status, PGN
-│   │   │   ├── ebaMascot.ts          # 3 personalidades e falas do mascote Eba
-│   │   │   ├── gameReview.ts         # classificação pós-partida e conversão UCI→SAN
+│   │   │   ├── chessHelpers.ts       # lances legais, promoção, status, PGN e delays
+│   │   │   ├── ebaMascot.ts          # 3 personalidades, falas e pré-carregamento do Eba
+│   │   │   ├── gameReview.ts         # classificação ao vivo/pós-partida e UCI→SAN
 │   │   │   ├── progressService.ts    # revisão diária, desbloqueio e streak
-│   │   │   └── soundService.ts       # áudio Web Audio API (movimento, captura, cheque, mate, roque)
+│   │   │   └── soundService.ts       # áudio Web Audio API com warmup e disparo síncrono
 │   │   └── styles/
 │   │       ├── tokens.css            # paleta e tipografia
 │   │       ├── global.css            # layout, botões, modais e responsividade
@@ -69,6 +71,7 @@
 │       ├── gameHelpers.test.ts
 │       ├── soundService.test.ts
 │       ├── neuralEngine.test.ts
+│       ├── openingBook.test.ts
 │       ├── gameReview.test.ts
 │       └── ebaMascot.test.ts
 └── backend/

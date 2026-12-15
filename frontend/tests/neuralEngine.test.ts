@@ -17,6 +17,7 @@ import { POLICY_INDEX, POLICY_INDEX_MAP } from '../src/engine/neural/policyIndex
 describe('Maia & Lc0 neural engine encoding, decoding, and catalog', () => {
   it('provides 9 Maia ratings (1100-1900) and 3 Lc0 models', () => {
     expect(MAIA_MODELS).toHaveLength(9)
+    expect(MAIA_MODELS.every((m) => m.hostedOnSite && m.url.startsWith('/models/maia-'))).toBe(true)
     expect(getMaiaModel(1500).id).toBe('maia-1500')
     expect(getMaiaModel(900).id).toBe('maia-1100')
     expect(getMaiaModel(2200).id).toBe('maia-1900')

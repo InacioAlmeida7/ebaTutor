@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import {
   cpToWhiteWinProb,
@@ -6,6 +7,7 @@ import {
   type EngineEval,
 } from '../src/engine/evalTypes'
 import { parseUciInfoScore } from '../src/engine/stockfishConfig'
+import { LEARN_REPLY_DELAY_MS } from '../src/services/chessHelpers'
 import {
   classifyReviewedMove,
   summarizePlayerReview,
@@ -253,8 +255,25 @@ describe('Post-game move review classification', () => {
 
     const whiteSummary = summarizePlayerReview(plies, 'white')
     expect(whiteSummary.totalMoves).toBe(2)
+    expect(whiteSummary.counts.book).toBe(0)
     expect(whiteSummary.counts.best).toBe(1)
     expect(whiteSummary.counts.meh).toBe(1)
     expect(whiteSummary.counts.blunder).toBe(0)
+  })
+
+  it('classifies opening book moves as Jogada de livro and enforces >= 700ms Learn reply delay', () => {
+    const startFen = new Chess().fen()
+    const res = classifyReviewedMove({
+      playedUci: 'e2e4',
+      bestMoveUci: 'd2d4',
+      evalBefore: makeEval(20, 'd2d4'),
+      evalAfter: makeEval(20),
+      mover: 'white',
+      fenBefore: startFen,
+    })
+    expect(res.classification).toBe('book')
+    expect(res.label).toBe('Jogada de livro')
+    expect(res.bookName).toBeTruthy()
+    expect(LEARN_REPLY_DELAY_MS).toBeGreaterThanOrEqual(700)
   })
 })

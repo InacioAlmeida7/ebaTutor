@@ -260,6 +260,11 @@
   background: #c93737;
 }
 
+.board-move-badge--book {
+  background: #9c7a4c;
+  color: #ffffff;
+}
+
 @media (max-width: 920px) {
   .board-shell {
     max-width: 100%;

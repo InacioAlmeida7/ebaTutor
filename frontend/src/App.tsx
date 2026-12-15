@@ -11,7 +11,8 @@ import { HomePage } from './pages/HomePage'
 import { LearnPage } from './pages/LearnPage'
 import { PlayPage } from './pages/PlayPage'
 import { loadProgress, saveProgress, type UserProgress } from './services/progressService'
-import { preloadSounds, setSoundEnabled, unlockAudio } from './services/soundService'
+import { preloadSounds, setSoundEnabled, unlockAudio, warmupSounds } from './services/soundService'
+import { preloadEbaImages } from './services/ebaMascot'
 
 type RouteView = 'home' | 'learn' | 'play'
 
@@ -26,14 +27,24 @@ export function App() {
   }, [progress.soundEnabled])
 
   useEffect(() => {
+    warmupSounds()
+    preloadEbaImages()
     const handleFirstGesture = () => {
       unlockAudio()
     }
-    window.addEventListener('pointerdown', handleFirstGesture, { once: true, passive: true })
-    window.addEventListener('keydown', handleFirstGesture, { once: true, passive: true })
+    window.addEventListener('pointerdown', handleFirstGesture, {
+      once: true,
+      passive: true,
+      capture: true,
+    })
+    window.addEventListener('keydown', handleFirstGesture, {
+      once: true,
+      passive: true,
+      capture: true,
+    })
     return () => {
-      window.removeEventListener('pointerdown', handleFirstGesture)
-      window.removeEventListener('keydown', handleFirstGesture)
+      window.removeEventListener('pointerdown', handleFirstGesture, { capture: true })
+      window.removeEventListener('keydown', handleFirstGesture, { capture: true })
     }
   }, [])
 

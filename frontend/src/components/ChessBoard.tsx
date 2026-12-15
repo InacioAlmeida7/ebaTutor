@@ -6,6 +6,7 @@ import type { DrawShape } from 'chessground/draw'
 import type { Key } from 'chessground/types'
 import 'chessground/assets/chessground.base.css'
 import '../styles/board-maestro.css'
+import { BookOpenIcon } from './Icons'
 import type { PlayerColor } from '../data/openings/types'
 import type { PromotionPiece } from '../services/chessHelpers'
 import type { MoveClassification } from '../services/gameReview'
@@ -215,7 +216,11 @@ export function ChessBoard({
           title={moveBadge.label}
           aria-label={`Classificação do lance: ${moveBadge.label}`}
         >
-          {moveBadge.shortTag}
+          {moveBadge.classification === 'book' ? (
+            <BookOpenIcon size={13} />
+          ) : (
+            moveBadge.shortTag
+          )}
         </div>
       )}
       {pendingPromotion && onSelectPromotion && (

@@ -1,8 +1,10 @@
 import { Chess } from 'chess.js'
+import { findBookMove } from '../data/openingBook'
 import type { PlayerColor } from '../data/openings/types'
 import type { EngineEval } from '../engine/evalTypes'
 
 export type MoveClassification =
+  | 'book'
   | 'best'
   | 'excellent'
   | 'good'
@@ -16,6 +18,7 @@ export interface MoveClassificationMeta {
 }
 
 export const MOVE_CLASSIFICATION_ORDER: MoveClassification[] = [
+  'book',
   'best',
   'excellent',
   'good',
@@ -25,6 +28,7 @@ export const MOVE_CLASSIFICATION_ORDER: MoveClassification[] = [
 ]
 
 export const MOVE_CLASSIFICATION_META: Record<MoveClassification, MoveClassificationMeta> = {
+  book: { label: 'Jogada de livro', shortTag: 'Livro' },
   best: { label: 'Melhor lance', shortTag: '!!' },
   excellent: { label: 'Excelente lance', shortTag: '!' },
   good: { label: 'Lance bom', shortTag: '✓' },
@@ -40,6 +44,7 @@ export interface ReviewedPly {
   mover: PlayerColor
   classification: MoveClassification
   label: string
+  bookName?: string
   cpLoss: number
   evalBefore: EngineEval
   evalAfter: EngineEval
@@ -73,7 +78,22 @@ export function classifyReviewedMove(params: {
   evalAfter: EngineEval
   mover: PlayerColor
   isCheckmate?: boolean
-}): { classification: MoveClassification; label: string; cpLoss: number } {
+  fenBefore?: string
+}): { classification: MoveClassification; label: string; cpLoss: number; bookName?: string } {
+  const normalizedPlayed = params.playedUci.trim().toLowerCase()
+
+  if (params.fenBefore && !params.isCheckmate) {
+    const bookHit = findBookMove(params.fenBefore, normalizedPlayed)
+    if (bookHit) {
+      return {
+        classification: 'book',
+        label: MOVE_CLASSIFICATION_META.book.label,
+        cpLoss: 0,
+        bookName: bookHit.openingName,
+      }
+    }
+  }
+
   if (params.isCheckmate) {
     return {
       classification: 'best',
@@ -86,7 +106,6 @@ export function classifyReviewedMove(params: {
   const afterCp = evalToMoverCp(params.evalAfter, params.mover)
   const cpLoss = Math.max(0, Math.round(beforeCp - afterCp))
 
-  const normalizedPlayed = params.playedUci.trim().toLowerCase()
   const normalizedBest = params.bestMoveUci?.trim().toLowerCase() ?? null
 
   if (normalizedBest && normalizedPlayed === normalizedBest) {
@@ -145,6 +164,7 @@ export function summarizePlayerReview(
   playerColor: PlayerColor,
 ): ReviewSummary {
   const counts: Record<MoveClassification, number> = {
+    book: 0,
     best: 0,
     excellent: 0,
     good: 0,

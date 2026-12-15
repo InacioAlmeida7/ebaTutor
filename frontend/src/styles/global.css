@@ -789,10 +789,18 @@ dialog.modal-dialog[open] {
 }
 
 .eba-figure {
+  position: relative;
   flex-shrink: 0;
+  width: 104px;
+  height: 114px;
   display: flex;
   align-items: flex-end;
   line-height: 0;
+}
+
+.eba-stage--compact .eba-figure {
+  width: 68px;
+  height: 76px;
 }
 
 .eba-avatar {
@@ -806,6 +814,13 @@ dialog.modal-dialog[open] {
 .eba-stage--compact .eba-avatar {
   width: 68px;
   height: 76px;
+}
+
+.eba-avatar--inactive {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .eba-bubble {
@@ -1171,6 +1186,33 @@ dialog.modal-dialog[open] {
   font-size: 0.72rem;
   font-weight: 700;
   line-height: 1;
+}
+
+.review-pill--book,
+.review-move-banner--book {
+  border-color: rgba(182, 142, 92, 0.55);
+  background: rgba(156, 122, 76, 0.16);
+  color: #f2dfc4;
+}
+.review-pill--book {
+  grid-column: 1 / -1;
+}
+.review-tag--book {
+  color: #d7b483;
+}
+
+.cache-helper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.setup-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .review-pill--best,

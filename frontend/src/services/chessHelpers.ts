@@ -5,6 +5,8 @@ import type { PlayerColor } from '../data/openings/types'
 
 export type PromotionPiece = Exclude<PieceSymbol, 'p' | 'k'>
 
+export const LEARN_REPLY_DELAY_MS = 700
+
 export interface MovePair {
   moveNumber: number
   white: string

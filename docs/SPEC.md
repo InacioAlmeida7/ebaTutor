@@ -11,14 +11,14 @@ App web gratuito, não comercial, para **treinar aberturas diariamente** e **jog
 ## Modo Jogar
 - Engines no navegador:
   - **Stockfish 19 WASM** (Web Worker): nível por rating (`UCI_LimitStrength` + `UCI_Elo`, 1350–3000) ou `Skill Level` (800–1319).
-  - **Maia Chess** (ONNX via `onnxruntime-web`): modelos humanos de 1100 a 1900 Elo.
+  - **Maia Chess** (ONNX via `onnxruntime-web`): modelos humanos de 1100 a 1900 Elo hospedados diretamente no site (Vercel) — iniciam imediatamente sem modal de download e ficam em cache local.
   - **Leela Chess Zero (Lc0)** (ONNX via `onnxruntime-web`): redes `TinyGyal` (Leve), `128x10` (Padrão) e `T1-256x10` (Forte).
 - Atraso mínimo de **1,3s** antes de cada lance da engine (independentemente do nível/engine) para preservar a fluidez das animações.
-- Aviso na primeira vez para baixar o modelo/engine escolhido e guardar no cache do navegador.
+- Download sob demanda no primeiro uso (Stockfish e Lc0) + botões para pré-carregar todos os modelos de uma só vez no cache offline (**Baixar todos os Maia (~31 MB)** e **Baixar tudo (Stockfish + Maia + Lc0)**).
 - Escolha de cor (brancas/pretas/aleatório), início padrão ou a partir de uma abertura.
-- Exibição das peças capturadas por cada lado e vantagem material (`+N`), barra de avaliação (Eval Bar) ligada à engine ativa (Stockfish, Maia ou Lc0), botão de **Dica** (lâmpada) com seta do melhor lance, navegação por histórico de lances (setas `←` / `→`, botões ou clique no lance), desfazer, desistir, nova partida e exportar PGN.
+- Exibição das peças capturadas por cada lado e vantagem material (`+N`), barra de avaliação (Eval Bar) ligada à engine ativa (Stockfish, Maia ou Lc0), botão de **Análise** ao vivo (`Jogada de livro`, `Melhor lance`, `Excelente lance`, `Lance bom`, `Fede nem cheira`, `Deu molin`, `Cagou no pau`, avaliados em segundo plano via Stockfish Worker com selo na casa jogada e sugestão de melhor lance), botão de **Dica** (lâmpada) com seta do melhor lance, navegação por histórico de lances (setas `←` / `→`, botões ou clique no lance), desfazer, desistir, nova partida e exportar PGN.
 - Durante a partida, o painel de configuração da engine fica oculto para deixar apenas a lista de lances e os botões da partida.
-- Após o término da partida, botão **Avaliar partida** com classificação lance a lance (`Melhor lance`, `Excelente lance`, `Lance bom`, `Fede nem cheira`, `Deu molin`, `Cagou no pau`), selo visual sobre a peça jogada no tabuleiro, resumo geral e navegação sincronizada com a barra de avaliação e seta do melhor lance.
+- Após o término da partida, botão **Avaliar partida** com classificação lance a lance (`Jogada de livro`, `Melhor lance`, `Excelente lance`, `Lance bom`, `Fede nem cheira`, `Deu molin`, `Cagou no pau`), selo visual sobre a peça jogada no tabuleiro, resumo geral e navegação sincronizada com a barra de avaliação e seta do melhor lance.
 
 ## Modo Aprender
 Aberturas iniciais (7 linhas cada — linha principal + 6 variações com nomes alternativos): **Italiana** (brancas), **Escocesa** (brancas), **Caro-Kann** (pretas).
@@ -29,7 +29,7 @@ Aberturas iniciais (7 linhas cada — linha principal + 6 variações com nomes 
   - Escocesa L1: 1.e4 e5 2.Nf3 Nc6 3.d4
   - Caro-Kann L1: 1.e4 c6 2.d4 d5
 - Seleção de abertura feita na tela inicial do modo Aprender (sem trocador dentro do painel do tutor). Fluxo da lição: primeira vez → demonstração lance a lance com falas do Eba; depois o usuário repete.
-- Treino: usuário joga seus lances, app responde pelo adversário. Erro → lance desfeito + dica (seta). Pedir dica manualmente também conta 1 erro.
+- Treino: usuário joga seus lances e o app aguarda pelo menos **0,7s (700 ms)** antes de iniciar a animação da resposta do adversário. Erro → lance desfeito + dica (seta) e alternância sem flicker das imagens pré-carregadas do mascote Eba (`happy`, `disappointed` até 2 erros, `disturbed` a partir do 3º erro). Pedir dica manualmente também conta 1 erro.
 - **Regra diária:** sempre começa pela linha 1 e revisa todas as já liberadas, em ordem.
 - **Liberação:** 0 erros → próxima linha liberada. ≥1 erro → repete a linha até acertar sem erros.
 - Progresso: linhas dominadas, sequência de dias, último treino.

@@ -19,17 +19,24 @@ import {
   RotateCcwIcon,
 } from '../components/Icons'
 import { OPENINGS } from '../data/openings'
+import { findBookMove, normalizeBookFen } from '../data/openingBook'
 import type { PlayerColor } from '../data/openings/types'
 import type { EngineEval } from '../engine/evalTypes'
 import {
+  countCachedModels,
+  downloadAndCacheAllModels,
   downloadAndCacheNeuralModel,
   isNeuralModelCached,
 } from '../engine/neural/modelCache'
 import {
+  ALL_NEURAL_MODELS,
+  ALL_NEURAL_TOTAL_BYTES,
   getLc0Model,
   getMaiaModel,
   LC0_MODELS,
+  MAIA_MODELS,
   MAIA_RATINGS,
+  MAIA_TOTAL_BYTES,
   type EngineKind,
   type Lc0ModelId,
   type NeuralModelSpec,
@@ -103,6 +110,41 @@ function uciToBoardShapes(uci: string | null | undefined, brush: string): DrawSh
   return [{ orig: uci.slice(0, 2) as Key, dest: uci.slice(2, 4) as Key, brush }]
 }
 
+function createReviewedPly(input: {
+  ply: number
+  san: string
+  uci: string
+  mover: PlayerColor
+  fenBefore: string
+  evalBefore: EngineEval
+  evalAfter: EngineEval
+  isCheckmate?: boolean
+}): ReviewedPly {
+  const result = classifyReviewedMove({
+    playedUci: input.uci,
+    bestMoveUci: input.evalBefore.bestMove,
+    evalBefore: input.evalBefore,
+    evalAfter: input.evalAfter,
+    mover: input.mover,
+    isCheckmate: input.isCheckmate,
+    fenBefore: input.fenBefore,
+  })
+  return {
+    ply: input.ply,
+    san: input.san,
+    uci: input.uci,
+    mover: input.mover,
+    classification: result.classification,
+    label: result.label,
+    bookName: result.bookName,
+    cpLoss: result.cpLoss,
+    evalBefore: input.evalBefore,
+    evalAfter: input.evalAfter,
+    bestMoveUci: input.evalBefore.bestMove,
+    bestMoveSan: uciToSan(input.fenBefore, input.evalBefore.bestMove),
+  }
+}
+
 function CapturedPiecesStrip({
   pieces,
   pieceColor,
@@ -149,6 +191,9 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     key: string
     cached: boolean
   } | null>(null)
+  const [maiaCachedCount, setMaiaCachedCount] = useState<number>(0)
+  const [allEnginesCached, setAllEnginesCached] = useState<boolean>(false)
+  const [downloadMode, setDownloadMode] = useState<'single' | 'all-maia' | 'all-engines'>('single')
   const [downloadDialogOpen, setDownloadDialogOpen] = useState<boolean>(false)
   const [pendingStartAfterDownload, setPendingStartAfterDownload] = useState<boolean>(false)
 
@@ -164,6 +209,9 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null)
   const [boardSyncNonce, setBoardSyncNonce] = useState<number>(0)
   const [copiedPgn, setCopiedPgn] = useState<boolean>(false)
+
+  const [liveAnalysisEnabled, setLiveAnalysisEnabled] = useState<boolean>(true)
+  const [liveMoveAnalyses, setLiveMoveAnalyses] = useState<Record<number, ReviewedPly>>({})
 
   const [liveEval, setLiveEval] = useState<EngineEval | null>(null)
   const [evalLoading, setEvalLoading] = useState<boolean>(false)
@@ -191,6 +239,12 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
   const neuralRef = useRef<NeuralEngineClient | null>(null)
   const copyTimerRef = useRef<number | null>(null)
   const engineDelayTimerRef = useRef<number | null>(null)
+  const evalCacheRef = useRef<Map<string, EngineEval>>(new Map())
+  const liveAnalysisRef = useRef<boolean>(liveAnalysisEnabled)
+
+  useEffect(() => {
+    liveAnalysisRef.current = liveAnalysisEnabled
+  }, [liveAnalysisEnabled])
 
   const activeNeuralModel: NeuralModelSpec = useMemo(
     () => (engineId === 'maia' ? getMaiaModel(maiaRating) : getLc0Model(lc0ModelId)),
@@ -222,6 +276,25 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     }
   }, [])
 
+  const fetchCacheSummary = useCallback(async () => {
+    const [maiaCount, allNeuralCount, sfCached] = await Promise.all([
+      countCachedModels(MAIA_MODELS),
+      countCachedModels(ALL_NEURAL_MODELS),
+      isStockfishCached(),
+    ])
+    return {
+      maiaCount,
+      allCached: sfCached && allNeuralCount === ALL_NEURAL_MODELS.length,
+    }
+  }, [])
+
+  const refreshCacheSummary = useCallback(() => {
+    void fetchCacheSummary().then((summary) => {
+      setMaiaCachedCount(summary.maiaCount)
+      setAllEnginesCached(summary.allCached)
+    })
+  }, [fetchCacheSummary])
+
   useEffect(() => {
     let active = true
     const key = activeCacheKey
@@ -229,15 +302,17 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
       engineId === 'stockfish'
         ? isStockfishCached()
         : isNeuralModelCached(activeNeuralModel)
-    check.then((cached) => {
+    Promise.all([check, fetchCacheSummary()]).then(([cached, summary]) => {
       if (active) {
         setCachedStatus({ key, cached })
+        setMaiaCachedCount(summary.maiaCount)
+        setAllEnginesCached(summary.allCached)
       }
     })
     return () => {
       active = false
     }
-  }, [engineId, activeNeuralModel, activeCacheKey])
+  }, [engineId, activeNeuralModel, activeCacheKey, fetchCacheSummary])
 
   useEffect(() => {
     return () => {
@@ -289,15 +364,116 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     setViewPly(null)
   }, [])
 
-  const evaluateCurrentPosition = useCallback(
-    async (expectedGameId: number, expectedPly: number) => {
-      const token = ++evalTokenRef.current
+  const evaluatePositionWithCache = useCallback(
+    async (
+      targetFen: string,
+      fenHistory: string[],
+      legalMoves: string[],
+      isBlack: boolean,
+      forceStockfishAnalysis = false,
+    ): Promise<EngineEval | null> => {
       const snapshot = engineConfigRef.current
+      const useStockfish = snapshot.engineId === 'stockfish' || forceStockfishAnalysis
+      const cacheTag = useStockfish ? 'stockfish' : snapshot.activeNeuralModel.id
+      const cacheKey = `${cacheTag}:${normalizeBookFen(targetFen)}`
+      const cached = evalCacheRef.current.get(cacheKey)
+      if (cached) {
+        return cached
+      }
+
+      const evaluated = useStockfish
+        ? await getOrCreateStockfish().evaluatePosition(targetFen, {
+            depth: 10,
+            movetime: 140,
+          })
+        : await getOrCreateNeural().evaluatePosition(
+            snapshot.activeNeuralModel,
+            fenHistory,
+            legalMoves,
+            isBlack,
+            0,
+          )
+
+      if (evaluated) {
+        evalCacheRef.current.set(cacheKey, evaluated)
+      }
+      return evaluated
+    },
+    [],
+  )
+
+  // StockfishClient cancels an earlier request when searchToken advances concurrently,
+  // so before/after Stockfish evaluations must run sequentially rather than via Promise.all.
+  const evaluatePairWithStockfish = useCallback(
+    async (
+      fenBefore: string,
+      fenAfter: string,
+      knownEvalBefore: EngineEval | null,
+      knownEvalAfter: EngineEval | null,
+    ): Promise<{ evalBefore: EngineEval | null; evalAfter: EngineEval | null }> => {
+      const evalBefore = knownEvalBefore?.bestMove
+        ? knownEvalBefore
+        : await evaluatePositionWithCache(fenBefore, [], [], fenBefore.split(' ')[1] === 'b', true)
+
+      if (!evalBefore) {
+        return { evalBefore: null, evalAfter: null }
+      }
+
+      const evalAfter = knownEvalAfter
+        ? knownEvalAfter
+        : await evaluatePositionWithCache(fenAfter, [], [], fenAfter.split(' ')[1] === 'b', true)
+
+      return { evalBefore, evalAfter }
+    },
+    [evaluatePositionWithCache],
+  )
+
+  const evaluateCurrentPosition = useCallback(
+    async (
+      expectedGameId: number,
+      expectedPly: number,
+      pendingEngineMove?: {
+        ply: number
+        fenBefore: string
+        uci: string
+        san: string
+        mover: PlayerColor
+      },
+    ) => {
+      const token = ++evalTokenRef.current
       const targetChess = chessRef.current
       const terminal = evaluateTerminalPosition(targetChess)
       if (terminal) {
         setLiveEval(terminal)
         setEvalLoading(false)
+        if (pendingEngineMove && liveAnalysisRef.current) {
+          const sfBefore = await evaluatePositionWithCache(
+            pendingEngineMove.fenBefore,
+            [],
+            [],
+            pendingEngineMove.mover === 'black',
+            true,
+          )
+          if (
+            gameIdRef.current !== expectedGameId ||
+            chessRef.current.history().length !== expectedPly
+          ) {
+            return
+          }
+          if (sfBefore) {
+            const reviewed = createReviewedPly({
+              ply: pendingEngineMove.ply,
+              san: pendingEngineMove.san,
+              uci: pendingEngineMove.uci,
+              mover: pendingEngineMove.mover,
+              fenBefore: pendingEngineMove.fenBefore,
+              evalBefore: sfBefore,
+              evalAfter: terminal,
+              isCheckmate: targetChess.isCheckmate(),
+            })
+            setLiveMoveAnalyses((prev) => ({ ...prev, [pendingEngineMove.ply]: reviewed }))
+          }
+        }
         return
       }
 
@@ -308,19 +484,54 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
       setEvalLoading(true)
 
       try {
-        const evaluated =
-          snapshot.engineId === 'stockfish'
-            ? await getOrCreateStockfish().evaluatePosition(targetFen, {
-                depth: 10,
-                movetime: 140,
-              })
-            : await getOrCreateNeural().evaluatePosition(
-                snapshot.activeNeuralModel,
-                fenHistory,
-                legalMoves,
-                isBlack,
-                0,
-              )
+        const snapshot = engineConfigRef.current
+        const bookHit =
+          pendingEngineMove && liveAnalysisRef.current
+            ? findBookMove(pendingEngineMove.fenBefore, pendingEngineMove.uci)
+            : null
+        const needEngineAnalysis =
+          Boolean(pendingEngineMove) && liveAnalysisRef.current && !bookHit
+
+        let evaluated: EngineEval | null = null
+        let sfBefore: EngineEval | null = null
+        let sfAfter: EngineEval | null = null
+
+        if (snapshot.engineId === 'stockfish') {
+          evaluated = await evaluatePositionWithCache(
+            targetFen,
+            fenHistory,
+            legalMoves,
+            isBlack,
+            false,
+          )
+          if (
+            evalTokenRef.current !== token ||
+            gameIdRef.current !== expectedGameId ||
+            chessRef.current.history().length !== expectedPly
+          ) {
+            return
+          }
+          if (needEngineAnalysis && pendingEngineMove) {
+            sfBefore = await evaluatePositionWithCache(
+              pendingEngineMove.fenBefore,
+              [],
+              [],
+              pendingEngineMove.mover === 'black',
+              true,
+            )
+            sfAfter = evaluated
+          }
+        } else {
+          const [neuralEval, sfPair] = await Promise.all([
+            evaluatePositionWithCache(targetFen, fenHistory, legalMoves, isBlack, false),
+            needEngineAnalysis && pendingEngineMove
+              ? evaluatePairWithStockfish(pendingEngineMove.fenBefore, targetFen, null, null)
+              : Promise.resolve({ evalBefore: null, evalAfter: null }),
+          ])
+          evaluated = neuralEval
+          sfBefore = sfPair.evalBefore
+          sfAfter = sfPair.evalAfter
+        }
 
         if (
           evalTokenRef.current !== token ||
@@ -332,6 +543,18 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         if (evaluated) {
           setLiveEval(evaluated)
         }
+        if (pendingEngineMove && needEngineAnalysis && sfBefore && sfAfter) {
+          const reviewed = createReviewedPly({
+            ply: pendingEngineMove.ply,
+            san: pendingEngineMove.san,
+            uci: pendingEngineMove.uci,
+            mover: pendingEngineMove.mover,
+            fenBefore: pendingEngineMove.fenBefore,
+            evalBefore: sfBefore,
+            evalAfter: sfAfter,
+          })
+          setLiveMoveAnalyses((prev) => ({ ...prev, [pendingEngineMove.ply]: reviewed }))
+        }
       } catch {
         // Ignore silent background evaluation cancellation errors
       } finally {
@@ -340,11 +563,27 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         }
       }
     },
-    [],
+    [evaluatePairWithStockfish, evaluatePositionWithCache],
   )
 
   const requestEngineMove = useCallback(
-    async (expectedGameId: number, expectedPly: number, currentFen: string) => {
+    async (
+      expectedGameId: number,
+      expectedPly: number,
+      currentFen: string,
+      pendingPlayerMove?: {
+        ply: number
+        fenBefore: string
+        fenHistoryBefore: string[]
+        legalBefore: string[]
+        isBlackBefore: boolean
+        uci: string
+        san: string
+        mover: PlayerColor
+        knownEvalBefore: EngineEval | null
+        isBook: boolean
+      },
+    ) => {
       clearEngineDelay()
       evalTokenRef.current += 1
       setEvalLoading(false)
@@ -357,6 +596,10 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         let uci: string | null = null
         let preMoveEval: EngineEval | null = null
 
+        const fenHistory = buildFenHistory(chessRef.current.history())
+        const legalMoves = getUciLegalMoves(chessRef.current)
+        const isBlack = chessRef.current.turn() === 'b'
+
         if (snapshot.engineId === 'stockfish') {
           const client = getOrCreateStockfish()
           const res = await client.getBestMoveWithEval(currentFen, snapshot.rating)
@@ -364,9 +607,6 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
           preMoveEval = res.eval
         } else {
           const neural = getOrCreateNeural()
-          const fenHistory = buildFenHistory(chessRef.current.history())
-          const legalMoves = getUciLegalMoves(chessRef.current)
-          const isBlack = chessRef.current.turn() === 'b'
           const res = await neural.getBestMoveWithEval(
             snapshot.activeNeuralModel,
             fenHistory,
@@ -386,6 +626,52 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         if (!uci) {
           setEngineThinking(false)
           return
+        }
+
+        // Analyze player's move via Stockfish during the 1.3s engine wait window
+        if (
+          liveAnalysisRef.current &&
+          pendingPlayerMove &&
+          !pendingPlayerMove.isBook
+        ) {
+          const knownBefore =
+            snapshot.engineId === 'stockfish' && pendingPlayerMove.knownEvalBefore?.bestMove
+              ? pendingPlayerMove.knownEvalBefore
+              : null
+          const knownAfter =
+            snapshot.engineId === 'stockfish' && snapshot.rating >= 2800
+              ? preMoveEval
+              : null
+
+          const { evalBefore, evalAfter } = await evaluatePairWithStockfish(
+            pendingPlayerMove.fenBefore,
+            currentFen,
+            knownBefore,
+            knownAfter,
+          )
+
+          if (
+            gameIdRef.current !== expectedGameId ||
+            chessRef.current.history().length !== expectedPly
+          ) {
+            return
+          }
+
+          if (evalBefore && evalAfter) {
+            if (snapshot.engineId === 'stockfish') {
+              setLiveEval(evalAfter)
+            }
+            const reviewed = createReviewedPly({
+              ply: pendingPlayerMove.ply,
+              san: pendingPlayerMove.san,
+              uci: pendingPlayerMove.uci,
+              mover: pendingPlayerMove.mover,
+              fenBefore: pendingPlayerMove.fenBefore,
+              evalBefore,
+              evalAfter,
+            })
+            setLiveMoveAnalyses((prev) => ({ ...prev, [pendingPlayerMove.ply]: reviewed }))
+          }
         }
 
         const remainingMs = getRemainingEngineDelayMs(performance.now() - startedAt)
@@ -410,6 +696,10 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
           setEngineThinking(false)
           return
         }
+        const appliedUci = uci.trim().toLowerCase()
+        const enginePly = chessRef.current.history().length
+        const engineMover: PlayerColor = isBlack ? 'black' : 'white'
+
         if (chessRef.current.isCheckmate()) {
           playChessSound('defeat')
         } else {
@@ -425,6 +715,35 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         syncFromChess([applied.from, applied.to])
         setEngineThinking(false)
 
+        if (liveAnalysisRef.current) {
+          const engineBook = findBookMove(currentFen, appliedUci)
+          if (engineBook) {
+            const neutral: EngineEval = preMoveEval ?? {
+              scoreCp: 0,
+              mateIn: null,
+              whiteWinProb: 0.5,
+              bestMove: appliedUci,
+            }
+            setLiveMoveAnalyses((prev) => ({
+              ...prev,
+              [enginePly]: {
+                ply: enginePly,
+                san: applied.san,
+                uci: appliedUci,
+                mover: engineMover,
+                classification: 'book',
+                label: MOVE_CLASSIFICATION_META.book.label,
+                bookName: engineBook.openingName,
+                cpLoss: 0,
+                evalBefore: neutral,
+                evalAfter: { ...neutral, bestMove: null },
+                bestMoveUci: appliedUci,
+                bestMoveSan: applied.san,
+              },
+            }))
+          }
+        }
+
         const terminal = evaluateTerminalPosition(chessRef.current)
         if (terminal) {
           setLiveEval(terminal)
@@ -432,7 +751,13 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
           if (preMoveEval) {
             setLiveEval({ ...preMoveEval, bestMove: null })
           }
-          void evaluateCurrentPosition(expectedGameId, chessRef.current.history().length)
+          void evaluateCurrentPosition(expectedGameId, enginePly, {
+            ply: enginePly,
+            fenBefore: currentFen,
+            uci: appliedUci,
+            san: applied.san,
+            mover: engineMover,
+          })
         }
       } catch (err) {
         if (gameIdRef.current !== expectedGameId) {
@@ -444,7 +769,7 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         )
       }
     },
-    [clearEngineDelay, evaluateCurrentPosition, syncFromChess],
+    [clearEngineDelay, evaluateCurrentPosition, evaluatePairWithStockfish, syncFromChess],
   )
 
   const startNewGame = useCallback(async () => {
@@ -457,6 +782,7 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     setEvalLoading(false)
     setHintState(null)
     setHintLoading(false)
+    setLiveMoveAnalyses({})
     setReviewStatus('idle')
     setReviewProgress({ done: 0, total: 0 })
     setReviewPlies([])
@@ -488,6 +814,43 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     setGameStarted(true)
     syncFromChess(openingLastMove)
 
+    if (basePly > 0) {
+      const bookEntries: Record<number, ReviewedPly> = {}
+      const walk = new Chess()
+      const playedVerbose = chess.history({ verbose: true })
+      for (let i = 0; i < playedVerbose.length; i += 1) {
+        const beforeFen = walk.fen()
+        const m = playedVerbose[i]
+        const uci = `${m.from}${m.to}${m.promotion ?? ''}`
+        const mover: PlayerColor = walk.turn() === 'w' ? 'white' : 'black'
+        walk.move(m.san)
+        const bookHit = findBookMove(beforeFen, uci)
+        if (bookHit) {
+          const neutral: EngineEval = {
+            scoreCp: 0,
+            mateIn: null,
+            whiteWinProb: 0.5,
+            bestMove: uci,
+          }
+          bookEntries[i + 1] = {
+            ply: i + 1,
+            san: m.san,
+            uci,
+            mover,
+            classification: 'book',
+            label: MOVE_CLASSIFICATION_META.book.label,
+            bookName: bookHit.openingName,
+            cpLoss: 0,
+            evalBefore: neutral,
+            evalAfter: { ...neutral, bestMove: null },
+            bestMoveUci: uci,
+            bestMoveSan: m.san,
+          }
+        }
+      }
+      setLiveMoveAnalyses(bookEntries)
+    }
+
     const snapshot = engineConfigRef.current
     if (snapshot.engineId === 'stockfish') {
       await getOrCreateStockfish().newGame().catch(() => undefined)
@@ -512,7 +875,8 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
   }, [clearEngineDelay, colorChoice, evaluateCurrentPosition, openingChoice, requestEngineMove, syncFromChess])
 
   function handleStartClick() {
-    if (!isCached) {
+    if (engineId !== 'maia' && !isCached) {
+      setDownloadMode('single')
       setPendingStartAfterDownload(true)
       setDownloadDialogOpen(true)
       return
@@ -521,7 +885,10 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
   }
 
   function handleDownloaded() {
-    setCachedStatus({ key: activeCacheKey, cached: true })
+    if (downloadMode === 'single') {
+      setCachedStatus({ key: activeCacheKey, cached: true })
+    }
+    void refreshCacheSummary()
     if (pendingStartAfterDownload) {
       setPendingStartAfterDownload(false)
       void startNewGame()
@@ -531,10 +898,20 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
   function commitPlayerMove(from: Key, to: Key, promotion?: PromotionPiece) {
     const chess = chessRef.current
     try {
+      const fenBefore = chess.fen()
+      const fenHistoryBefore = buildFenHistory(chess.history())
+      const legalBefore = getUciLegalMoves(chess)
+      const isBlackBefore = chess.turn() === 'b'
+      const knownEvalBefore = liveEval
+
       const move = chess.move(promotion ? { from, to, promotion } : { from, to })
       if (!move) {
         return
       }
+      const playedUci = `${move.from}${move.to}${move.promotion ?? ''}`
+      const nextPly = chess.history().length
+      const moverColor: PlayerColor = playerColor
+
       evalTokenRef.current += 1
       setEvalLoading(false)
       setHintState(null)
@@ -550,11 +927,84 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
       }
       syncFromChess([move.from as Key, move.to as Key])
 
+      const bookHit = liveAnalysisRef.current ? findBookMove(fenBefore, playedUci) : null
+      if (liveAnalysisRef.current) {
+        if (bookHit) {
+          const baseEval: EngineEval = knownEvalBefore ?? {
+            scoreCp: 0,
+            mateIn: null,
+            whiteWinProb: 0.5,
+            bestMove: playedUci,
+          }
+          setLiveMoveAnalyses((prev) => {
+            const cleaned: Record<number, ReviewedPly> = {}
+            for (const [k, v] of Object.entries(prev)) {
+              if (Number(k) < nextPly) {
+                cleaned[Number(k)] = v
+              }
+            }
+            cleaned[nextPly] = {
+              ply: nextPly,
+              san: move.san,
+              uci: playedUci,
+              mover: moverColor,
+              classification: 'book',
+              label: MOVE_CLASSIFICATION_META.book.label,
+              bookName: bookHit.openingName,
+              cpLoss: 0,
+              evalBefore: baseEval,
+              evalAfter: { ...baseEval, bestMove: null },
+              bestMoveUci: playedUci,
+              bestMoveSan: move.san,
+            }
+            return cleaned
+          })
+        } else if (chess.isCheckmate()) {
+          const term = evaluateTerminalPosition(chess)!
+          setLiveMoveAnalyses((prev) => ({
+            ...prev,
+            [nextPly]: {
+              ply: nextPly,
+              san: move.san,
+              uci: playedUci,
+              mover: moverColor,
+              classification: 'best',
+              label: MOVE_CLASSIFICATION_META.best.label,
+              cpLoss: 0,
+              evalBefore: knownEvalBefore ?? term,
+              evalAfter: term,
+              bestMoveUci: playedUci,
+              bestMoveSan: move.san,
+            },
+          }))
+        } else {
+          setLiveMoveAnalyses((prev) => {
+            const cleaned: Record<number, ReviewedPly> = {}
+            for (const [k, v] of Object.entries(prev)) {
+              if (Number(k) < nextPly) {
+                cleaned[Number(k)] = v
+              }
+            }
+            return cleaned
+          })
+        }
+      }
+
       const status = getGameStatus(chess, null)
       if (!status.isOver) {
         const currentId = gameIdRef.current
-        const nextPly = chess.history().length
-        void requestEngineMove(currentId, nextPly, chess.fen())
+        void requestEngineMove(currentId, nextPly, chess.fen(), {
+          ply: nextPly,
+          fenBefore,
+          fenHistoryBefore,
+          legalBefore,
+          isBlackBefore,
+          uci: playedUci,
+          san: move.san,
+          mover: moverColor,
+          knownEvalBefore,
+          isBook: Boolean(bookHit),
+        })
       } else {
         const terminal = evaluateTerminalPosition(chess)
         if (terminal) {
@@ -620,6 +1070,16 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
 
     const hist = chess.history({ verbose: true })
     const prev = hist[hist.length - 1]
+    const remainingCount = hist.length
+    setLiveMoveAnalyses((prevMap) => {
+      const next: Record<number, ReviewedPly> = {}
+      for (const [k, v] of Object.entries(prevMap)) {
+        if (Number(k) <= remainingCount) {
+          next[Number(k)] = v
+        }
+      }
+      return next
+    })
     syncFromChess(prev ? [prev.from as Key, prev.to as Key] : undefined)
     if (chess.history().length === 0) {
       setLiveEval({ scoreCp: 0, mateIn: null, whiteWinProb: 0.5, bestMove: null })
@@ -730,9 +1190,6 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
 
     const replay = new Chess()
     const fens: string[] = [replay.fen()]
-    const fenHistories: string[][] = [[replay.fen()]]
-    const legalMovesList: string[][] = [getUciLegalMoves(replay)]
-    const isBlacks: boolean[] = [replay.turn() === 'b']
     const terminalEvals: (EngineEval | null)[] = [evaluateTerminalPosition(replay)]
 
     const ucis: string[] = []
@@ -747,20 +1204,13 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
       sans.push(move.san)
       movers.push(mover)
       isCheckmates.push(replay.isCheckmate())
-      const nextFen = replay.fen()
-      fens.push(nextFen)
-      fenHistories.push([...fenHistories[fenHistories.length - 1], nextFen])
-      legalMovesList.push(getUciLegalMoves(replay))
-      isBlacks.push(replay.turn() === 'b')
+      fens.push(replay.fen())
       terminalEvals.push(evaluateTerminalPosition(replay))
     }
 
     const totalPositions = fens.length
     setReviewProgress({ done: 0, total: totalPositions })
 
-    const snapshot = engineConfigRef.current
-    const useStockfishForReview =
-      snapshot.engineId === 'stockfish' || (await isStockfishCached())
     const evals: EngineEval[] = []
 
     try {
@@ -771,18 +1221,19 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
         const term = terminalEvals[i]
         let posEval: EngineEval | null = term
         if (!posEval) {
-          posEval = useStockfishForReview
-            ? await getOrCreateStockfish().evaluatePosition(fens[i], {
-                depth: 12,
-                movetime: 200,
-              })
-            : await getOrCreateNeural().evaluatePosition(
-                snapshot.activeNeuralModel,
-                fenHistories[i],
-                legalMovesList[i],
-                isBlacks[i],
-                0,
-              )
+          const sfCacheKey = `stockfish:${normalizeBookFen(fens[i])}`
+          const cachedEval = evalCacheRef.current.get(sfCacheKey)
+          if (cachedEval) {
+            posEval = cachedEval
+          } else {
+            posEval = await getOrCreateStockfish().evaluatePosition(fens[i], {
+              depth: 12,
+              movetime: 200,
+            })
+            if (posEval) {
+              evalCacheRef.current.set(sfCacheKey, posEval)
+            }
+          }
         }
         if (reviewRunIdRef.current !== runId) {
           return
@@ -811,6 +1262,7 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
           evalAfter,
           mover: movers[i],
           isCheckmate: isCheckmates[i],
+          fenBefore: fens[i],
         })
         reviewed.push({
           ply: i + 1,
@@ -819,6 +1271,7 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
           mover: movers[i],
           classification: result.classification,
           label: result.label,
+          bookName: result.bookName,
           cpLoss: result.cpLoss,
           evalBefore,
           evalAfter,
@@ -866,6 +1319,7 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
     setLastMove(undefined)
     setViewPly(null)
     setLiveEval(null)
+    setLiveMoveAnalyses({})
     setReviewStatus('idle')
     setReviewProgress({ done: 0, total: 0 })
     setReviewPlies([])
@@ -1030,7 +1484,13 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
   )
 
   const selectedReviewedPly =
-    reviewStatus === 'done' && displayedPly > 0 ? reviewByPly.get(displayedPly) ?? null : null
+    reviewStatus === 'done'
+      ? displayedPly > 0
+        ? reviewByPly.get(displayedPly) ?? null
+        : null
+      : liveAnalysisEnabled && displayedPly > 0
+        ? liveMoveAnalyses[displayedPly] ?? null
+        : null
 
   const selectedMoveBadge: MoveBadge | null = useMemo(() => {
     if (!selectedReviewedPly || selectedReviewedPly.uci.length < 4) {
@@ -1085,27 +1545,47 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
       : capturedMaterial.blackAdvantage
 
   const activeDownloadBytes =
-    engineId === 'stockfish' ? STOCKFISH_TOTAL_BYTES : activeNeuralModel.sizeBytes
-  const activeSizeMb = (activeDownloadBytes / 1_000_000).toFixed(2).replace('.', ',')
+    downloadMode === 'all-maia'
+      ? MAIA_TOTAL_BYTES
+      : downloadMode === 'all-engines'
+        ? ALL_NEURAL_TOTAL_BYTES + STOCKFISH_TOTAL_BYTES
+        : engineId === 'stockfish'
+          ? STOCKFISH_TOTAL_BYTES
+          : activeNeuralModel.sizeBytes
+  const activeSizeMb = (activeDownloadBytes / 1_000_000).toFixed(1).replace('.', ',')
 
   const downloadTitle =
-    engineId === 'stockfish'
-      ? 'Baixar engine Stockfish 19'
-      : `Baixar modelo ${activeNeuralModel.name}`
+    downloadMode === 'all-maia'
+      ? 'Baixar todos os modelos Maia (1100–1900)'
+      : downloadMode === 'all-engines'
+        ? 'Baixar todas as engines e modelos'
+        : engineId === 'stockfish'
+          ? 'Baixar engine Stockfish 19'
+          : `Baixar modelo ${activeNeuralModel.name}`
 
   const downloadDescription =
-    engineId === 'stockfish'
-      ? `O Stockfish 19 (~${activeSizeMb} MB) será baixado e guardado no cache do navegador para rodar localmente sem depender do servidor.`
-      : `O modelo ${activeNeuralModel.name} (~${activeSizeMb} MB) será baixado e guardado no cache do navegador para rodar localmente via WebGPU/WASM.`
+    downloadMode === 'all-maia'
+      ? `Todos os 9 modelos Maia (1100 a 1900 Elo, ~${activeSizeMb} MB) serão salvos no cache offline do navegador de uma só vez.`
+      : downloadMode === 'all-engines'
+        ? `Stockfish 19, todos os modelos Maia (1100–1900) e todas as redes Lc0 (~${activeSizeMb} MB ao todo) serão baixados para rodar 100% offline.`
+        : engineId === 'stockfish'
+          ? `O Stockfish 19 (~${activeSizeMb} MB) será baixado e guardado no cache do navegador para rodar localmente sem depender do servidor.`
+          : `O modelo ${activeNeuralModel.name} (~${activeSizeMb} MB) será baixado e guardado no cache do navegador para rodar localmente via WebGPU/WASM.`
 
   const handleDownloadModel = useCallback(
     (onProgress: (p: { loaded: number; total: number; percent: number }) => void, signal: AbortSignal) => {
+      if (downloadMode === 'all-maia') {
+        return downloadAndCacheAllModels(MAIA_MODELS, false, onProgress, signal)
+      }
+      if (downloadMode === 'all-engines') {
+        return downloadAndCacheAllModels(ALL_NEURAL_MODELS, true, onProgress, signal)
+      }
       if (engineId === 'stockfish') {
         return downloadAndCacheStockfish(onProgress, signal)
       }
       return downloadAndCacheNeuralModel(activeNeuralModel, onProgress, signal)
     },
-    [engineId, activeNeuralModel],
+    [downloadMode, engineId, activeNeuralModel],
   )
 
   return (
@@ -1193,7 +1673,7 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
       </div>
 
       <div className="panel-column">
-        {isCached === false && (
+        {isCached === false && engineId !== 'maia' && (
           <div className="notice notice-hint">
             <DownloadIcon className="notice-icon" />
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1207,6 +1687,7 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
                   type="button"
                   className="btn btn-primary btn-sm"
                   onClick={() => {
+                    setDownloadMode('single')
                     setPendingStartAfterDownload(false)
                     setDownloadDialogOpen(true)
                   }}
@@ -1388,6 +1869,25 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
                   </button>
                 ))}
               </div>
+              <div className="cache-helper-row">
+                <span className="muted-text mono">
+                  Cache Maia: {maiaCachedCount}/{MAIA_MODELS.length}
+                </span>
+                {maiaCachedCount < MAIA_MODELS.length && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setDownloadMode('all-maia')
+                      setPendingStartAfterDownload(false)
+                      setDownloadDialogOpen(true)
+                    }}
+                  >
+                    <DownloadIcon size={14} />
+                    Baixar todos os Maia (~31 MB)
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -1464,16 +1964,42 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
             </select>
           </div>
 
-            <button type="button" className="btn btn-primary" onClick={handleStartClick}>
-              <PlayIcon size={16} />
-              Iniciar partida
-            </button>
+            <div className="setup-actions-stack">
+              <button type="button" className="btn btn-primary" onClick={handleStartClick}>
+                <PlayIcon size={16} />
+                Iniciar partida
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={allEnginesCached}
+                onClick={() => {
+                  setDownloadMode('all-engines')
+                  setPendingStartAfterDownload(false)
+                  setDownloadDialogOpen(true)
+                }}
+              >
+                <DownloadIcon size={14} />
+                {allEnginesCached
+                  ? 'Todas as engines em cache'
+                  : 'Baixar tudo (Stockfish + Maia + Lc0)'}
+              </button>
+            </div>
           </div>
         ) : (
           <div className="panel">
             <div className="moves-header">
             <h2 className="panel-heading">Lances</h2>
             <div className="move-nav" role="group" aria-label="Navegar pelos lances">
+              <button
+                type="button"
+                className="btn btn-sm"
+                aria-pressed={liveAnalysisEnabled}
+                onClick={() => setLiveAnalysisEnabled((v) => !v)}
+                title="Analisar cada lance no tabuleiro (livro, melhor, excelente, erro)"
+              >
+                {liveAnalysisEnabled ? 'Análise: On' : 'Análise: Off'}
+              </button>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -1556,7 +2082,12 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
                   </button>
                 </div>
               </div>
+              {selectedReviewedPly.classification === 'book' &&
+                selectedReviewedPly.bookName && (
+                  <span className="review-best-hint">{selectedReviewedPly.bookName}</span>
+                )}
               {selectedReviewedPly.classification !== 'best' &&
+                selectedReviewedPly.classification !== 'book' &&
                 selectedReviewedPly.bestMoveSan && (
                   <span className="review-best-hint">
                     Melhor lance: <strong className="mono">{selectedReviewedPly.bestMoveSan}</strong>
@@ -1573,8 +2104,18 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
                 {movePairs.map((pair) => {
                   const whitePly = pair.moveNumber * 2 - 1
                   const blackPly = pair.moveNumber * 2
-                  const whiteReview = reviewByPly.get(whitePly)
-                  const blackReview = reviewByPly.get(blackPly)
+                  const whiteReview =
+                    reviewStatus === 'done'
+                      ? reviewByPly.get(whitePly)
+                      : liveAnalysisEnabled
+                        ? liveMoveAnalyses[whitePly]
+                        : undefined
+                  const blackReview =
+                    reviewStatus === 'done'
+                      ? reviewByPly.get(blackPly)
+                      : liveAnalysisEnabled
+                        ? liveMoveAnalyses[blackPly]
+                        : undefined
                   return (
                     <div key={pair.moveNumber} style={{ display: 'contents' }}>
                       <span className="move-num">{pair.moveNumber}.</span>

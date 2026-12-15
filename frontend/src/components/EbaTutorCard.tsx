@@ -9,6 +9,8 @@ interface EbaTutorCardProps {
   onAction?: () => void
 }
 
+const MOOD_LIST: EbaMood[] = ['goofy', 'disappointed', 'disturbed']
+
 const MOOD_META: Record<EbaMood, { alt: string; tag: string }> = {
   goofy: { alt: 'Eba tutor', tag: 'Tutor' },
   disappointed: { alt: 'Eba desapontado', tag: 'Desapontado' },
@@ -33,16 +35,27 @@ export function EbaTutorCard({
     .filter(Boolean)
     .join(' ')
 
+  const imgWidth = compact ? 68 : 104
+  const imgHeight = compact ? 76 : 114
+
   return (
     <div className={cardClass} data-eba-mood={mood}>
       <div className="eba-figure">
-        <img
-          className="eba-avatar"
-          src={EBA_AVATAR_URL[mood]}
-          alt={meta.alt}
-          width={compact ? 68 : 104}
-          height={compact ? 76 : 114}
-        />
+        {MOOD_LIST.map((itemMood) => {
+          const isActive = itemMood === mood
+          return (
+            <img
+              key={itemMood}
+              className={isActive ? 'eba-avatar' : 'eba-avatar eba-avatar--inactive'}
+              src={EBA_AVATAR_URL[itemMood]}
+              alt={isActive ? meta.alt : ''}
+              aria-hidden={isActive ? undefined : true}
+              decoding="sync"
+              width={imgWidth}
+              height={imgHeight}
+            />
+          )
+        })}
       </div>
       <div className="eba-bubble">
         <div className="eba-header">

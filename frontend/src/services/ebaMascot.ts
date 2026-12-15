@@ -6,6 +6,26 @@ export const EBA_AVATAR_URL: Record<EbaMood, string> = {
   disturbed: '/mascot/eba-disturbed.png',
 }
 
+let preloadedEbaImages: HTMLImageElement[] = []
+
+export function preloadEbaImages(): void {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') {
+    return
+  }
+  if (preloadedEbaImages.length > 0) {
+    return
+  }
+  preloadedEbaImages = (Object.values(EBA_AVATAR_URL) as string[]).map((url) => {
+    const img = new Image()
+    img.decoding = 'async'
+    img.src = url
+    if (typeof img.decode === 'function') {
+      void img.decode().catch(() => undefined)
+    }
+    return img
+  })
+}
+
 export function getEbaMood(errorCount: number): EbaMood {
   if (errorCount >= 3) {
     return 'disturbed'
