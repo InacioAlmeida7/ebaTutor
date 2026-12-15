@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { AboutDialog } from './components/AboutDialog'
 import {
+  ActivityIcon,
   BookOpenIcon,
   CpuIcon,
   InfoIcon,
   Volume2Icon,
   VolumeXIcon,
 } from './components/Icons'
+import { AnalysisPage } from './pages/AnalysisPage'
 import { HomePage } from './pages/HomePage'
 import { LearnPage } from './pages/LearnPage'
 import { PlayPage } from './pages/PlayPage'
@@ -14,11 +16,15 @@ import { loadProgress, saveProgress, type UserProgress } from './services/progre
 import { preloadSounds, setSoundEnabled, unlockAudio, warmupSounds } from './services/soundService'
 import { preloadEbaImages } from './services/ebaMascot'
 
-type RouteView = 'home' | 'learn' | 'play'
+type RouteView = 'home' | 'learn' | 'play' | 'analysis'
 
 export function App() {
   const [view, setView] = useState<RouteView>('home')
   const [learnOpeningId, setLearnOpeningId] = useState<string | undefined>(undefined)
+  const [analysisSeed, setAnalysisSeed] = useState<{ key: number; pgn: string | null }>({
+    key: 0,
+    pgn: null,
+  })
   const [aboutOpen, setAboutOpen] = useState<boolean>(false)
   const [progress, setProgress] = useState<UserProgress>(() => loadProgress())
 
@@ -70,10 +76,15 @@ export function App() {
     setView('learn')
   }
 
-  const isPlaySidebar = view === 'play'
+  function handleOpenInAnalysis(pgn?: string) {
+    setAnalysisSeed((prev) => ({ key: prev.key + 1, pgn: pgn ?? null }))
+    setView('analysis')
+  }
+
+  const isSidebarLayout = view === 'play' || view === 'analysis'
 
   return (
-    <div className={`app-shell${isPlaySidebar ? ' app-shell--sidebar' : ''}`}>
+    <div className={`app-shell${isSidebarLayout ? ' app-shell--sidebar' : ''}`}>
       <header className="topbar">
         <div className="topbar-inner">
           <button
@@ -121,6 +132,15 @@ export function App() {
             <button
               type="button"
               className="nav-btn"
+              aria-current={view === 'analysis' ? 'page' : undefined}
+              onClick={() => setView('analysis')}
+            >
+              <ActivityIcon size={16} />
+              Análise
+            </button>
+            <button
+              type="button"
+              className="nav-btn"
               aria-label={progress.soundEnabled ? 'Silenciar som' : 'Ativar som'}
               aria-pressed={!progress.soundEnabled}
               title={progress.soundEnabled ? 'Som ativado' : 'Som silenciado'}
@@ -147,6 +167,7 @@ export function App() {
             progress={progress}
             onNavigateLearn={handleGoLearn}
             onNavigatePlay={() => setView('play')}
+            onNavigateAnalysis={() => setView('analysis')}
           />
         )}
         {view === 'learn' && (
@@ -158,7 +179,17 @@ export function App() {
           />
         )}
         {view === 'play' && (
-          <PlayPage progress={progress} onUpdateProgress={handleUpdateProgress} />
+          <PlayPage
+            progress={progress}
+            onUpdateProgress={handleUpdateProgress}
+            onOpenInAnalysis={handleOpenInAnalysis}
+          />
+        )}
+        {view === 'analysis' && (
+          <AnalysisPage
+            key={analysisSeed.key}
+            initialPgn={analysisSeed.pgn}
+          />
         )}
       </main>
 

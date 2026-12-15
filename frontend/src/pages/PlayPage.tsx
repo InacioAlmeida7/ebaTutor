@@ -6,6 +6,7 @@ import { ChessBoard, type MoveBadge, type PendingPromotion } from '../components
 import { EngineDownloadDialog } from '../components/EngineDownloadDialog'
 import { EvalBar } from '../components/EvalBar'
 import {
+  ActivityIcon,
   AlertCircleIcon,
   CheckIcon,
   ChevronLeftIcon,
@@ -78,6 +79,7 @@ import { classifyMoveSound, playChessSound, preloadSounds } from '../services/so
 interface PlayPageProps {
   progress: UserProgress
   onUpdateProgress: (next: UserProgress) => void
+  onOpenInAnalysis?: (pgn: string) => void
 }
 
 function resolveColor(choice: 'white' | 'black' | 'random'): PlayerColor {
@@ -175,7 +177,7 @@ function CapturedPiecesStrip({
   )
 }
 
-export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
+export function PlayPage({ progress, onUpdateProgress, onOpenInAnalysis }: PlayPageProps) {
   const [engineId, setEngineId] = useState<EngineKind>(progress.enginePreferences.engineId)
   const [rating, setRating] = useState<number>(progress.enginePreferences.rating)
   const [maiaRating, setMaiaRating] = useState<number>(progress.enginePreferences.maiaRating)
@@ -2212,6 +2214,17 @@ export function PlayPage({ progress, onUpdateProgress }: PlayPageProps) {
               <DownloadIcon size={15} />
               Baixar PGN
             </button>
+            {onOpenInAnalysis && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={history.length === 0}
+                onClick={() => onOpenInAnalysis(getCurrentPgn())}
+              >
+                <ActivityIcon size={15} />
+                Abrir na Análise
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-sm"

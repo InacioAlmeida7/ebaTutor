@@ -7,6 +7,7 @@ import {
   getRemainingEngineDelayMs,
   getStrengthDescription,
   parseBestMove,
+  parseUciInfoLine,
 } from '../src/engine/stockfishConfig'
 
 describe('Stockfish UCI config & response parsing', () => {
@@ -49,5 +50,31 @@ describe('Stockfish UCI config & response parsing', () => {
     expect(getRemainingEngineDelayMs(1300)).toBe(0)
     expect(getRemainingEngineDelayMs(2000)).toBe(0)
     expect(getRemainingEngineDelayMs(-50)).toBe(1300)
+  })
+
+  it('parses UCI info lines with MultiPV, cp/mate scores, and PV moves while ignoring bounds', () => {
+    const pvLine = parseUciInfoLine(
+      'info depth 12 seldepth 16 multipv 2 score cp -45 nodes 1000 pv d2d4 d7d5 c2c4',
+    )
+    expect(pvLine).toEqual({
+      multipv: 2,
+      depth: 12,
+      scoreCp: -45,
+      mateIn: null,
+      pv: ['d2d4', 'd7d5', 'c2c4'],
+    })
+
+    const mateLine = parseUciInfoLine('info depth 9 score mate 3 pv d1h5 g7g6 h5e5')
+    expect(mateLine).toEqual({
+      multipv: 1,
+      depth: 9,
+      scoreCp: null,
+      mateIn: 3,
+      pv: ['d1h5', 'g7g6', 'h5e5'],
+    })
+
+    expect(parseUciInfoLine('info depth 10 score cp 20 upperbound pv e2e4')).toBeNull()
+    expect(parseUciInfoLine('info depth 10 score cp 20 lowerbound pv e2e4')).toBeNull()
+    expect(parseUciInfoLine('info depth 10 score cp 20')).toBeNull()
   })
 })

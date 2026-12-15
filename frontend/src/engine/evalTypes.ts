@@ -5,6 +5,21 @@ export interface EngineEval {
   bestMove: string | null // UCI move (e.g. "e2e4", "e7e8q")
 }
 
+export interface AnalysisLine {
+  multipv: number // 1-based rank
+  depth: number
+  scoreCp: number | null // Centipawns from White's perspective
+  mateIn: number | null // Positive = White mates in N, Negative = Black mates in N
+  whiteWinProb: number
+  pvUci: string[]
+}
+
+export interface MultiPvEval {
+  primary: EngineEval
+  depth: number
+  lines: AnalysisLine[]
+}
+
 export function cpToWhiteWinProb(cp: number): number {
   const safeCp = Number.isFinite(cp) ? cp : 0
   const prob = 1 / (1 + Math.exp(-0.00368208 * safeCp))

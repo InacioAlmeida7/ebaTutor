@@ -105,3 +105,50 @@ export function parseUciInfoScore(
   }
   return null
 }
+
+export interface ParsedUciInfoLine {
+  multipv: number
+  depth: number
+  scoreCp: number | null
+  mateIn: number | null
+  pv: string[]
+}
+
+export function parseUciInfoLine(line: string): ParsedUciInfoLine | null {
+  const trimmed = line.trim()
+  if (!trimmed.startsWith('info ') || /\b(?:upperbound|lowerbound)\b/.test(trimmed)) {
+    return null
+  }
+
+  const score = parseUciInfoScore(trimmed)
+  if (!score) {
+    return null
+  }
+
+  const pvMatch = /\bpv\s+(.+)$/.exec(trimmed)
+  if (!pvMatch) {
+    return null
+  }
+  const pv = pvMatch[1].trim().split(/\s+/).filter(Boolean)
+  if (pv.length === 0) {
+    return null
+  }
+
+  const depthMatch = /\bdepth\s+(\d+)\b/.exec(trimmed)
+  const depth = depthMatch ? Number.parseInt(depthMatch[1], 10) : 0
+  if (!Number.isFinite(depth) || depth <= 0) {
+    return null
+  }
+
+  const multipvMatch = /\bmultipv\s+(\d+)\b/.exec(trimmed)
+  const parsedMultipv = multipvMatch ? Number.parseInt(multipvMatch[1], 10) : 1
+  const multipv = Number.isFinite(parsedMultipv) && parsedMultipv >= 1 ? parsedMultipv : 1
+
+  return {
+    multipv,
+    depth,
+    scoreCp: score.scoreCp,
+    mateIn: score.mateIn,
+    pv,
+  }
+}

@@ -1,4 +1,4 @@
-import type { EngineEval } from './evalTypes'
+import type { AnalysisLine, EngineEval, MultiPvEval } from './evalTypes'
 import { cpToWhiteWinProb, mateToWhiteWinProb } from './evalTypes'
 import { createCachedStockfishWorker } from './stockfishCache'
 import {
@@ -6,8 +6,30 @@ import {
   buildStrengthCommands,
   clampRating,
   parseBestMove,
+  parseUciInfoLine,
   parseUciInfoScore,
 } from './stockfishConfig'
+
+function rawScoreToWhiteEval(
+  rawScore: { scoreCp: number | null; mateIn: number | null },
+  isBlackToMove: boolean,
+): { scoreCp: number | null; mateIn: number | null; whiteWinProb: number } {
+  if (rawScore.mateIn !== null) {
+    const whiteMate = isBlackToMove ? -rawScore.mateIn : rawScore.mateIn
+    return {
+      scoreCp: null,
+      mateIn: whiteMate,
+      whiteWinProb: mateToWhiteWinProb(whiteMate),
+    }
+  }
+  const rawCp = rawScore.scoreCp ?? 0
+  const whiteCp = isBlackToMove ? -rawCp : rawCp
+  return {
+    scoreCp: whiteCp,
+    mateIn: null,
+    whiteWinProb: cpToWhiteWinProb(whiteCp),
+  }
+}
 
 function toWhiteEval(
   rawScore: { scoreCp: number | null; mateIn: number | null } | null,
@@ -25,21 +47,8 @@ function toWhiteEval(
       bestMove,
     }
   }
-  if (rawScore.mateIn !== null) {
-    const whiteMate = isBlackToMove ? -rawScore.mateIn : rawScore.mateIn
-    return {
-      scoreCp: null,
-      mateIn: whiteMate,
-      whiteWinProb: mateToWhiteWinProb(whiteMate),
-      bestMove,
-    }
-  }
-  const rawCp = rawScore.scoreCp ?? 0
-  const whiteCp = isBlackToMove ? -rawCp : rawCp
   return {
-    scoreCp: whiteCp,
-    mateIn: null,
-    whiteWinProb: cpToWhiteWinProb(whiteCp),
+    ...rawScoreToWhiteEval(rawScore, isBlackToMove),
     bestMove,
   }
 }
@@ -57,6 +66,7 @@ export class StockfishClient {
   private readyPromise: Promise<void> | null = null
   private disposed = false
   private currentStrengthMode: string | null = null
+  private currentMultiPv = 1
   private searchToken = 0
   private searchActive = false
   private pendingWaits: Set<PendingWait> = new Set()
@@ -204,6 +214,31 @@ export class StockfishClient {
     }
   }
 
+  private async ensureMultiPv(count: number): Promise<void> {
+    if (this.currentMultiPv === count) {
+      return
+    }
+    await this.sendAndWait(
+      [`setoption name MultiPV value ${count}`, 'isready'],
+      (l) => l.trim() === 'readyok',
+      5_000,
+    )
+    this.currentMultiPv = count
+  }
+
+  private async ensureAnalysisMode(): Promise<void> {
+    if (this.currentStrengthMode === 'analysis') {
+      return
+    }
+    const analysisCmds = [
+      'setoption name UCI_LimitStrength value false',
+      'setoption name Skill Level value 20',
+      'setoption name Hash value 16',
+    ]
+    await this.sendAndWait([...analysisCmds, 'isready'], (l) => l.trim() === 'readyok', 5_000)
+    this.currentStrengthMode = 'analysis'
+  }
+
   async newGame(): Promise<void> {
     this.stopSearch()
     await this.init()
@@ -239,6 +274,11 @@ export class StockfishClient {
         this.searchActive = false
       }
 
+      if (this.disposed || token !== this.searchToken) {
+        return { move: null, eval: null }
+      }
+
+      await this.ensureMultiPv(1)
       if (this.disposed || token !== this.searchToken) {
         return { move: null, eval: null }
       }
@@ -311,15 +351,8 @@ export class StockfishClient {
         return null
       }
 
-      if (this.currentStrengthMode !== 'analysis') {
-        const analysisCmds = [
-          'setoption name UCI_LimitStrength value false',
-          'setoption name Skill Level value 20',
-          'setoption name Hash value 16',
-        ]
-        await this.sendAndWait([...analysisCmds, 'isready'], (l) => l.trim() === 'readyok', 5_000)
-        this.currentStrengthMode = 'analysis'
-      }
+      await this.ensureAnalysisMode()
+      await this.ensureMultiPv(1)
 
       if (this.disposed || token !== this.searchToken) {
         return null
@@ -350,6 +383,138 @@ export class StockfishClient {
         const bestMove = parseBestMove(bestMoveLine)
         const isBlackToMove = fen.split(' ')[1] === 'b'
         return toWhiteEval(latestScore, bestMove, isBlackToMove)
+      } catch (err) {
+        this.searchActive = false
+        throw err
+      }
+    })
+  }
+
+  async analyzePosition(
+    fen: string,
+    options: {
+      depth?: number
+      movetime?: number
+      multiPv?: number
+      onUpdate?: (result: MultiPvEval) => void
+    } = {},
+  ): Promise<MultiPvEval | null> {
+    const token = ++this.searchToken
+    await this.init()
+
+    return this.enqueue(async () => {
+      if (this.disposed || !this.worker || token !== this.searchToken) {
+        return null
+      }
+
+      if (this.searchActive) {
+        this.worker.postMessage('stop')
+        await this.sendAndWait('isready', (l) => l.trim() === 'readyok', 5_000)
+        this.searchActive = false
+      }
+
+      if (this.disposed || token !== this.searchToken) {
+        return null
+      }
+
+      const multiPv = Math.max(1, Math.min(3, Math.round(options.multiPv ?? 3)))
+      await this.ensureAnalysisMode()
+      await this.ensureMultiPv(multiPv)
+
+      if (this.disposed || token !== this.searchToken) {
+        return null
+      }
+
+      const depth = options.depth ?? 14
+      const movetime = options.movetime ?? 650
+      const isBlackToMove = fen.split(' ')[1] === 'b'
+      const linesByPv = new Map<number, AnalysisLine>()
+      let highestDepth = 0
+      let lastEmittedDepth = 0
+      let lastEmittedLineCount = 0
+      let fallbackScore: { scoreCp: number | null; mateIn: number | null } | null = null
+
+      const buildSnapshot = (fallbackBestMove: string | null = null): MultiPvEval => {
+        const sorted = Array.from(linesByPv.values()).sort((a, b) => a.multipv - b.multipv)
+        if (sorted.length > 0) {
+          const top = sorted[0]
+          return {
+            primary: {
+              scoreCp: top.scoreCp,
+              mateIn: top.mateIn,
+              whiteWinProb: top.whiteWinProb,
+              bestMove: top.pvUci[0] ?? fallbackBestMove,
+            },
+            depth: Math.max(highestDepth, top.depth),
+            lines: sorted,
+          }
+        }
+        return {
+          primary: toWhiteEval(fallbackScore, fallbackBestMove, isBlackToMove) ?? {
+            scoreCp: 0,
+            mateIn: null,
+            whiteWinProb: 0.5,
+            bestMove: fallbackBestMove,
+          },
+          depth: highestDepth,
+          lines: [],
+        }
+      }
+
+      this.searchActive = true
+      try {
+        const bestMoveLine = await this.sendAndWait(
+          [`position fen ${fen}`, `go depth ${depth} movetime ${movetime}`],
+          (line) => line.trim().startsWith('bestmove '),
+          12_000,
+          (line) => {
+            if (token !== this.searchToken) {
+              return
+            }
+            const parsedLine = parseUciInfoLine(line)
+            if (!parsedLine) {
+              const bareScore = parseUciInfoScore(line)
+              if (bareScore) {
+                fallbackScore = bareScore
+              }
+              return
+            }
+            if (parsedLine.multipv > multiPv) {
+              return
+            }
+            const evalScores = rawScoreToWhiteEval(
+              { scoreCp: parsedLine.scoreCp, mateIn: parsedLine.mateIn },
+              isBlackToMove,
+            )
+            linesByPv.set(parsedLine.multipv, {
+              multipv: parsedLine.multipv,
+              depth: parsedLine.depth,
+              scoreCp: evalScores.scoreCp,
+              mateIn: evalScores.mateIn,
+              whiteWinProb: evalScores.whiteWinProb,
+              pvUci: parsedLine.pv,
+            })
+            if (parsedLine.depth > highestDepth) {
+              highestDepth = parsedLine.depth
+            }
+            const expectedCount = Math.min(multiPv, linesByPv.size)
+            const hasMoreLines = linesByPv.size > lastEmittedLineCount
+            const depthAdvanced = parsedLine.depth > lastEmittedDepth && parsedLine.multipv >= expectedCount
+            if (options.onUpdate && (hasMoreLines || depthAdvanced)) {
+              lastEmittedDepth = Math.max(lastEmittedDepth, parsedLine.depth)
+              lastEmittedLineCount = linesByPv.size
+              options.onUpdate(buildSnapshot())
+            }
+          },
+        )
+        this.searchActive = false
+
+        if (this.disposed || token !== this.searchToken) {
+          return null
+        }
+
+        const bestMove = parseBestMove(bestMoveLine)
+        return buildSnapshot(bestMove)
       } catch (err) {
         this.searchActive = false
         throw err

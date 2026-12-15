@@ -105,4 +105,52 @@ describe('StockfishClient command & race safety', () => {
     client.dispose()
     expect(fake!.terminated).toBe(true)
   })
+
+  it('streams MultiPV analysis lines in analyzePosition and resets MultiPV to 1 in evaluatePosition', async () => {
+    let fake: FakeWorker | null = null
+    const client = new StockfishClient(async () => {
+      fake = new FakeWorker((cmd, w) => {
+        if (cmd === 'uci') queueMicrotask(() => w.emit('uciok'))
+        if (cmd === 'isready') queueMicrotask(() => w.emit('readyok'))
+        if (cmd.startsWith('go ')) {
+          queueMicrotask(() => {
+            if (w.sent.some((c) => c === 'setoption name MultiPV value 2') && !w.sent.includes('setoption name MultiPV value 1')) {
+              w.emit('info depth 8 multipv 1 score cp -30 pv e7e5 g1f3')
+              w.emit('info depth 8 multipv 2 score cp -50 pv c7c5 g1f3')
+              w.emit('bestmove e7e5 ponder g1f3')
+            } else {
+              w.emit('info depth 10 score cp 42 pv e2e4')
+              w.emit('bestmove e2e4')
+            }
+          })
+        }
+      })
+      return { worker: fake as unknown as Worker, revoke: () => {} }
+    })
+
+    const updates: number[] = []
+    const blackFen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
+    const multi = await client.analyzePosition(blackFen, {
+      multiPv: 2,
+      depth: 8,
+      onUpdate: (snap) => updates.push(snap.lines.length),
+    })
+
+    expect(multi).not.toBeNull()
+    expect(updates).toEqual([1, 2])
+    expect(multi!.lines).toHaveLength(2)
+    // Flip from Black STM (-30 -> +30 for White, -50 -> +50 for White)
+    expect(multi!.lines[0].scoreCp).toBe(30)
+    expect(multi!.lines[0].pvUci).toEqual(['e7e5', 'g1f3'])
+    expect(multi!.lines[1].scoreCp).toBe(50)
+    expect(fake!.sent).toContain('setoption name MultiPV value 2')
+
+    const single = await client.evaluatePosition(
+      'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+      { depth: 10 },
+    )
+    expect(single?.scoreCp).toBe(42)
+    expect(fake!.sent).toContain('setoption name MultiPV value 1')
+    client.dispose()
+  })
 })

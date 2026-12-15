@@ -1,11 +1,11 @@
 import { ChessBoard } from '../components/ChessBoard'
 import { EbaTutorCard } from '../components/EbaTutorCard'
 import {
+  ActivityIcon,
   BookOpenIcon,
   CheckIcon,
   CpuIcon,
   FlameIcon,
-  LightbulbIcon,
 } from '../components/Icons'
 import { OPENINGS } from '../data/openings'
 import { createGameFromOpening } from '../services/chessHelpers'
@@ -20,12 +20,18 @@ interface HomePageProps {
   progress: UserProgress
   onNavigateLearn: (openingId?: string) => void
   onNavigatePlay: () => void
+  onNavigateAnalysis: () => void
 }
 
 const PREVIEW_ITALIAN = createGameFromOpening('italian')
 const PREVIEW_FEN = PREVIEW_ITALIAN.chess.fen()
 
-export function HomePage({ progress, onNavigateLearn, onNavigatePlay }: HomePageProps) {
+export function HomePage({
+  progress,
+  onNavigateLearn,
+  onNavigatePlay,
+  onNavigateAnalysis,
+}: HomePageProps) {
   const totals = getTotalMasteredLines(progress)
   const effectiveStreak = getEffectiveStreak(progress)
 
@@ -66,6 +72,10 @@ export function HomePage({ progress, onNavigateLearn, onNavigatePlay }: HomePage
               <CpuIcon size={18} />
               Jogar contra engines
             </button>
+            <button type="button" className="btn" onClick={onNavigateAnalysis}>
+              <ActivityIcon size={18} />
+              Tabuleiro de Análise
+            </button>
           </div>
 
           <EbaTutorCard
@@ -96,11 +106,11 @@ export function HomePage({ progress, onNavigateLearn, onNavigatePlay }: HomePage
           </div>
           <div className="home-highlight-card">
             <div className="home-highlight-title">
-              <LightbulbIcon size={16} />
-              <span>Eval Bar e revisão</span>
+              <ActivityIcon size={16} />
+              <span>Análise e Engine × Engine</span>
             </div>
             <p className="home-highlight-desc">
-              Barra de avaliação ao vivo, botão de dica e análise pós-partida lance a lance.
+              Modo à parte para mover Brancas e Pretas, explorar variantes e duelar engines ao vivo.
             </p>
           </div>
         </div>

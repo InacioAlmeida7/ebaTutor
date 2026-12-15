@@ -201,3 +201,70 @@ export function VolumeXIcon({ size = 16, className }: IconProps) {
     </svg>
   )
 }
+
+export function ActivityIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg {...svgBase(size, className)}>
+      <polyline points="22 12 18 12 15 20 9 4 6 12 2 12" />
+    </svg>
+  )
+}
+
+export function PauseIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg {...svgBase(size, className)}>
+      <rect x="6" y="4" width="4" height="16" rx="1" />
+      <rect x="14" y="4" width="4" height="16" rx="1" />
+    </svg>
+  )
+}
+
+export function FlipVerticalIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg {...svgBase(size, className)}>
+      <path d="m17 3 3 3-3 3" />
+      <path d="M20 6H9a4 4 0 0 0-4 4v1" />
+      <path d="m7 21-3-3 3-3" />
+      <path d="M4 18h11a4 4 0 0 0 4-4v-1" />
+    </svg>
+  )
+}
+
+export function ChevronsLeftIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg {...svgBase(size, className)}>
+      <path d="m11 17-5-5 5-5" />
+      <path d="m18 17-5-5 5-5" />
+    </svg>
+  )
+}
+
+export function ChevronsRightIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg {...svgBase(size, className)}>
+      <path d="m6 17 5-5-5-5" />
+      <path d="m13 17 5-5-5-5" />
+    </svg>
+  )
+}
+
+export function GitBranchIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg {...svgBase(size, className)}>
+      <line x1="6" x2="6" y1="3" y2="15" />
+      <circle cx="18" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M18 9a9 9 0 0 1-9 9" />
+    </svg>
+  )
+}
+
+export function UploadIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg {...svgBase(size, className)}>
+      <path d="M12 15V3" />
+      <path d="m7 8 5-5 5 5" />
+      <path d="M4 19h16" />
+    </svg>
+  )
+}

@@ -6,7 +6,7 @@ App web gratuito, não comercial, para **treinar aberturas diariamente** e **jog
 - Mascote e ícone do site: **Eba** (`/mascot/eba-happy.png`, `/mascot/eba-disappointed.png` e `/mascot/eba-disturbed.png` em PNG transparente apoiado na moldura), presente no cabeçalho, na página inicial e no topo do modo Aprender (bobo com 0 erros, desapontado com 1–2 erros e perturbado a partir do 3º erro).
 - Peças **Maestro** (Lichess, CC BY-SA 4.0 — creditar na página "Sobre").
 - Tabuleiro verde grande (claro `#EEEED2`, escuro `#769656`), destaque do último lance, animação suave (300 ms), setas/círculos com botão direito e áudio para lance, captura, roque, cheque, xeque-mate, erro, vitória (`Victory.mp3` ao dar xeque-mate no oponente), derrota (`Defeat.mp3` ao sofrer xeque-mate) e reinício (`Restart.mp3` ao clicar em Nova partida / Recomeçar), com botão Som/Mudo.
-- No modo Jogar em telas desktop, o menu fica na lateral esquerda para dar mais espaço ao tabuleiro.
+- No modo Jogar e no modo Análise em telas desktop, o menu fica na lateral esquerda para dar mais espaço ao tabuleiro.
 
 ## Modo Jogar
 - Engines no navegador:
@@ -19,6 +19,15 @@ App web gratuito, não comercial, para **treinar aberturas diariamente** e **jog
 - Exibição das peças capturadas por cada lado e vantagem material (`+N`), barra de avaliação (Eval Bar) ligada à engine ativa (Stockfish, Maia ou Lc0), botão de **Análise** ao vivo (`Jogada de livro`, `Melhor lance`, `Excelente lance`, `Lance bom`, `Fede nem cheira`, `Deu molin`, `Cagou no pau`, avaliados em segundo plano via Stockfish Worker com selo na casa jogada e sugestão de melhor lance), botão de **Dica** (lâmpada) com seta do melhor lance, navegação por histórico de lances (setas `←` / `→`, botões ou clique no lance), desfazer, desistir, nova partida e exportar PGN.
 - Durante a partida, o painel de configuração da engine fica oculto para deixar apenas a lista de lances e os botões da partida.
 - Após o término da partida, botão **Avaliar partida** com classificação lance a lance (`Jogada de livro`, `Melhor lance`, `Excelente lance`, `Lance bom`, `Fede nem cheira`, `Deu molin`, `Cagou no pau`), selo visual sobre a peça jogada no tabuleiro, resumo geral e navegação sincronizada com a barra de avaliação e seta do melhor lance.
+- Botão **Abrir na Análise** para enviar a partida em PGN diretamente para o Tabuleiro de Análise.
+
+## Modo Análise (Tabuleiro de Análise)
+- Modo à parte na navegação principal (`Análise`) inspirado no Lichess e no Chess.com.
+- Movimento livre tanto para as **Brancas** quanto para as **Pretas** a cada turno (inclusive podendo desviar das recomendações da engine), com suporte a promoções e setas/círculos manuais.
+- **Árvore de variantes imutável**: ao voltar na lista de lances (`←` / `<` ou clique) e jogar um lance diferente, cria uma variante lateral clicável mantendo a linha principal; suporta **Promover variante**, **Excluir daqui**, navegação por teclado (`←`/`→`/`Home`/`End`/`F` para virar o tabuleiro), presets de aberturas e importar/copiar **FEN** ou **PGN**.
+- **Análise contínua ao vivo (MultiPV)**: Stockfish avalia cada posição continuamente em 1, 2 ou 3 linhas clicáveis (exibindo profundidade, avaliação e sequência SAN) e projeta setas dos melhores lances no tabuleiro.
+- **Classificação por lance e detecção de abertura**: exibe o nome da abertura reconhecida pelo livro de aberturas (`openingBook.ts`) e classifica cada lance jogado (`Jogada de livro`, `Melhor lance`, `Excelente lance`, `Lance bom`, `Fede nem cheira`, `Deu molin`, `Cagou no pau`) com selo no tabuleiro e indicação do melhor lance alternativo.
+- **Duelo Engine × Engine**: permite configurar Brancas e Pretas independentemente entre `Manual`, `Stockfish` (800–3000), `Maia Chess` (1100–1900) e `Lc0` (com presets rápidos `Livre`, `Maia 1500 × Stockfish 1500` e `Maia 1700 × Lc0`, ritmo configurável de `0,8s`, `1,3s` ou `2,0s` por lance e botão passo-a-passo `Lance da engine`). Arrastar uma peça manualmente pausa o duelo na hora, registra o lance do usuário na árvore e permite retomar a partir da nova posição.
 
 ## Modo Aprender
 Aberturas iniciais (7 linhas cada — linha principal + 6 variações com nomes alternativos): **Italiana** (brancas), **Escocesa** (brancas), **Caro-Kann** (pretas).

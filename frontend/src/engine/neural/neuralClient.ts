@@ -16,9 +16,11 @@ interface PendingRequest {
   timer: number
 }
 
+const MAX_LOADED_MODELS = 2
+
 export class NeuralEngineClient {
   private worker: Worker | null = null
-  private loadedModelId: string | null = null
+  private loadedModelOrder: string[] = []
   private nextRequestId = 1
   private searchToken = 0
   private disposed = false
@@ -98,8 +100,17 @@ export class NeuralEngineClient {
     })
   }
 
+  private markModelLoaded(modelId: string): void {
+    this.loadedModelOrder = this.loadedModelOrder.filter((id) => id !== modelId)
+    this.loadedModelOrder.push(modelId)
+    if (this.loadedModelOrder.length > MAX_LOADED_MODELS) {
+      this.loadedModelOrder.shift()
+    }
+  }
+
   async ensureModel(model: NeuralModelSpec): Promise<void> {
-    if (this.loadedModelId === model.id && this.worker) {
+    if (this.worker && this.loadedModelOrder.includes(model.id)) {
+      this.markModelLoaded(model.id)
       return
     }
     const buffer = await loadCachedNeuralModelBuffer(model)
@@ -115,7 +126,7 @@ export class NeuralEngineClient {
       [buffer],
       45_000,
     )
-    this.loadedModelId = model.id
+    this.markModelLoaded(model.id)
   }
 
   stopSearch(): void {
@@ -146,6 +157,7 @@ export class NeuralEngineClient {
 
     const res = await this.sendRequest<NeuralWorkerResult>({
       type: 'predict',
+      modelId: model.id,
       fenHistory,
       legalMoves,
       isBlack,
@@ -181,6 +193,7 @@ export class NeuralEngineClient {
 
     const res = await this.sendRequest<NeuralWorkerResult>({
       type: 'predict',
+      modelId: model.id,
       fenHistory,
       legalMoves,
       isBlack,
@@ -209,6 +222,6 @@ export class NeuralEngineClient {
       this.worker.terminate()
       this.worker = null
     }
-    this.loadedModelId = null
+    this.loadedModelOrder = []
   }
 }
